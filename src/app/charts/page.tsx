@@ -3,16 +3,14 @@ import { requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { chartData } from "@/lib/charts";
 import { loadVocab } from "@/lib/vocab";
-import { CoverageTable, ImpactEffort, ReadinessByCommunity, ReadinessMap, storyLines, SubIssueReadiness } from "@/components/charts";
+import { EvidenceMap, ReadinessMap, storyLines, SubIssueReadiness } from "@/components/charts";
 import { PrintButton } from "@/components/PrintButton";
 import { fmtDate, type SP } from "@/components/ui";
 
 const CHARTS = [
-  { id: "0", title: "Readiness map: every issue and its sub-questions", key: "map" },
-  { id: "1", title: "Issue readiness by lead community", key: "readiness" },
-  { id: "2", title: "Impact and effort of the 22 issues", key: "impact" },
+  { id: "1", title: "Readiness map: where do solutions stand?", key: "map" },
+  { id: "2", title: "Evidence map: what is actually proven?", key: "evidence" },
   { id: "3", title: "Sub-question readiness by lead community", key: "sub" },
-  { id: "4", title: "Where evidence is missing: linked records per issue", key: "coverage" },
 ] as const;
 
 export default async function ChartsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -24,11 +22,9 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const { d, v } = await withUser(user.id, async (db) => ({ d: await chartData(db), v: await loadVocab(db) }));
   const story = storyLines(d);
   const body: Record<string, React.ReactNode> = {
-    "0": <ReadinessMap d={d} v={v} />,
-    "1": <ReadinessByCommunity d={d} v={v} />,
-    "2": <ImpactEffort d={d} v={v} />,
+    "1": <ReadinessMap d={d} v={v} />,
+    "2": <EvidenceMap d={d} v={v} />,
     "3": <SubIssueReadiness d={d} v={v} />,
-    "4": <CoverageTable d={d} />,
   };
   return (
     <div className="chart-pack">
@@ -63,7 +59,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
       </header>
 
       {CHARTS.filter((c) => include.has(c.id)).map((c, k) => (
-        <section key={c.id} className={`chart-section ${k === 0 || c.id === "4" || c.id === "1" ? "pagebreak" : ""}`}>
+        <section key={c.id} className={`chart-section ${k === 0 || c.id !== "3" ? "pagebreak" : ""}`}>
           <h2>{c.id}. {c.title}</h2>
           <p className="story">{story[c.key]}</p>
           {body[c.id]}

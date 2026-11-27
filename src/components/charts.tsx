@@ -16,24 +16,50 @@ export const READINESS_ORDER = ["open", "candidate_solutions", "under_validation
  * legend is always shown: colour is never the only cue.
  */
 export const RAMP: Record<string, { fill: string; ink: string; short: string }> = {
-  open: { fill: "#c62d2d", ink: "#ffffff", short: "Open" },
-  candidate_solutions: { fill: "#ee7d33", ink: "#191919", short: "Candidate" },
-  under_validation: { fill: "#f2c94c", ink: "#191919", short: "Validating" },
-  partially_resolved: { fill: "#3f9d5a", ink: "#ffffff", short: "Partial" },
-  resolved: { fill: "#1e7b3a", ink: "#ffffff", short: "Resolved" },
+  open: { fill: "#c62d2d", ink: "#ffffff", short: "No route" },
+  candidate_solutions: { fill: "#ee7d33", ink: "#191919", short: "Options" },
+  under_validation: { fill: "#f2c94c", ink: "#191919", short: "Testing" },
+  partially_resolved: { fill: "#3f9d5a", ink: "#ffffff", short: "Partly proven" },
+  resolved: { fill: "#1e7b3a", ink: "#ffffff", short: "Proven" },
   not_assessed: { fill: "#d6d6d6", ink: "#191919", short: "n/a" },
 };
 const INK = "#191919", INK2 = "#666666", GRID = "#e7e7e7", AXIS = "#c2c2c2";
 const lbl = (v: VocabMap, code: string) => v.get("readiness")?.find((t) => t.code === code)?.label ?? code;
 
-export function ReadinessLegend({ v, states = [...READINESS_ORDER] }: { v: VocabMap; states?: string[] }) {
+/** Plain-language meaning of each readiness state (methodology term in brackets). */
+export const PLAIN: Record<string, string> = {
+  open: "No route: no documented solution yet (Open)",
+  candidate_solutions: "Options: possible solutions identified, not yet proven (Candidate solutions)",
+  under_validation: "Testing: a solution is being tested (Under validation)",
+  partially_resolved: "Partly proven: works in a limited case (Partially resolved)",
+  resolved: "Proven: works across the scope, accepted where required (Resolved)",
+};
+
+export function ReadinessLegend({ states = [...READINESS_ORDER] }: { v?: VocabMap; states?: string[] }) {
   return (
     <div className="chart-legend" aria-hidden="true">
       {states.map((s) => (
-        <span key={s}><span className="swatch" style={{ background: RAMP[s].fill }} /> {lbl(v, s)}</span>
+        <span key={s}><span className="swatch" style={{ background: RAMP[s].fill }} /> {PLAIN[s] ?? s}</span>
       ))}
     </div>
   );
+}
+
+/* Evidence level of a sub-question: strongest evidence type recorded on it or on evidence items linked to it. */
+export const EVIDENCE_LEVELS = ["none", "reported", "published", "independent", "verified"] as const;
+export const EV_SCALE: Record<string, { fill: string; ink: string; short: string; plain: string }> = {
+  none: { fill: "#c62d2d", ink: "#ffffff", short: "No evidence", plain: "No evidence recorded yet (not assessed in the register)" },
+  reported: { fill: "#ee7d33", ink: "#191919", short: "Reported", plain: "Reported: stakeholder statement only, not checked" },
+  published: { fill: "#f2c94c", ink: "#191919", short: "Published", plain: "Published: public methodology, case or guidance" },
+  independent: { fill: "#3f9d5a", ink: "#ffffff", short: "Independent", plain: "Independent: independent assessment or peer-reviewed" },
+  verified: { fill: "#1e7b3a", ink: "#ffffff", short: "Verified", plain: "Verified: audited or verified evidence" },
+};
+export function evidenceLevel(codes: string[]): (typeof EVIDENCE_LEVELS)[number] {
+  if (codes.includes("audited_verified")) return "verified";
+  if (codes.some((c) => c === "independent_assessment" || c === "peer_reviewed")) return "independent";
+  if (codes.some((c) => c.startsWith("published"))) return "published";
+  if (codes.includes("stakeholder_reported")) return "reported";
+  return "none";
 }
 
 /** 1. Horizontal stacked bars: issue readiness by lead community. */
@@ -198,10 +224,16 @@ export function SubIssueReadiness({ d, v, link = true }: { d: ChartData; v: Voca
   );
 }
 
-/** 0. Readiness map: every issue and its sub-issues on one page, grouped by community. */
-export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
+type Scale = Record<string, { fill: string; ink: string; short: string }>;
+type CellInfo = { state: string; tip: string };
+
+/** Generic issue × sub-question grid, grouped by lead community. */
+function GridMap({ d, scale, legend, issueCell, subCell, issueHead, link, label }: {
+  d: ChartData; scale: Scale; legend: React.ReactNode; issueHead: string; link: boolean; label: string;
+  issueCell: (i: ChartData["issues"][number]) => CellInfo; subCell: (s: ChartData["subs"][number]) => CellInfo;
+}) {
   const maxSubs = Math.max(1, ...d.issues.map((i) => d.subs.filter((s) => s.parent === i.code).length));
-  const W = 760, labelW = 250, issueW = 92, cellW = (W - labelW - issueW - 16) / maxSubs, rowH = 25, headH = 22;
+  const W = 900, labelW = 250, issueW = 120, cellW = (W - labelW - issueW - 16) / maxSubs, rowH = 25, headH = 22;
   type Line = { kind: "head"; name: string } | { kind: "issue"; i: ChartData["issues"][number] };
   const lines: Line[] = [];
   for (const c of d.communities) {
@@ -211,17 +243,13 @@ export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap;
     its.forEach((i) => lines.push({ kind: "issue", i }));
   }
   let y = 22;
-  const rows = lines.map((l) => {
-    const top = y;
-    y += l.kind === "head" ? headH : rowH;
-    return { l, top };
-  });
+  const rows = lines.map((l) => { const top = y; y += l.kind === "head" ? headH : rowH; return { l, top }; });
   const H = y + 4;
-  const cell = (x: number, top: number, w: number, code: string, state: string, title: string, href: string, bold = false) => {
-    const c = RAMP[state] ?? RAMP.not_assessed;
+  const cell = (x: number, top: number, w: number, code: string, info: CellInfo, href: string, bold = false) => {
+    const c = scale[info.state] ?? RAMP.not_assessed;
     const g = (
       <g>
-        <title>{`${code} ${title} – ${lbl(v, state)}`}</title>
+        <title>{`${code} – ${info.tip}`}</title>
         <rect x={x + 1} y={top + 2} width={w - 2} height={rowH - 4} rx={3} fill={c.fill} />
         <text x={x + w / 2} y={top + rowH / 2 + 4} fontSize="10.5" fontWeight={bold ? 700 : 500} fill={c.ink} textAnchor="middle">{`${code} · ${c.short}`}</text>
       </g>
@@ -230,10 +258,10 @@ export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap;
   };
   return (
     <figure className="chart">
-      <ReadinessLegend v={v} />
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Readiness map of all issues and sub-issues">
-        <text x={labelW + issueW / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Issue (editorial)</text>
-        <text x={labelW + issueW + 16 + (cellW * maxSubs) / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Sub-issues (investigation questions)</text>
+      {legend}
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+        <text x={labelW + issueW / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">{issueHead}</text>
+        <text x={labelW + issueW + 16 + (cellW * maxSubs) / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Sub-questions</text>
         {rows.map(({ l, top }, k) => {
           if (l.kind === "head") return <text key={`h${k}`} x={0} y={top + 16} fontSize="12.5" fontWeight="700" fill={INK}>{l.name}</text>;
           const i = l.i;
@@ -242,17 +270,52 @@ export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap;
           return (
             <g key={i.code}>
               <text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text>
-              {cell(labelW, top, issueW, `#${i.code}`, i.readiness, i.title, `/issues/${i.code}`, true)}
-              {subs.map((s, n) => cell(labelW + issueW + 16 + n * cellW, top, cellW, s.code, s.readiness, s.title, `/sub-issues/${s.code}`))}
+              {cell(labelW, top, issueW, `#${i.code}`, issueCell(i), `/issues/${i.code}`, true)}
+              {subs.map((s, n) => cell(labelW + issueW + 16 + n * cellW, top, cellW, s.code, subCell(s), `/sub-issues/${s.code}`))}
             </g>
           );
         })}
       </svg>
-      <DataTable caption="Issues and sub-issues by readiness" head={["Issue", "Issue readiness", "Sub-issue", "Sub-issue title", "Sub-issue readiness"]}
-        rows={d.subs.map((s) => { const i = d.issues.find((x) => x.code === s.parent); return [s.parent, i ? lbl(v, i.readiness) : "", s.code, s.title, lbl(v, s.readiness)]; })} />
     </figure>
   );
 }
+
+/** 1. Readiness map. */
+export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
+  return (
+    <>
+      <GridMap d={d} scale={RAMP} link={link} label="Readiness map of all issues and sub-questions" issueHead="Issue (overall judgement)"
+        legend={<ReadinessLegend />}
+        issueCell={(i) => ({ state: i.readiness, tip: `${i.title}: ${PLAIN[i.readiness] ?? lbl(v, i.readiness)}` })}
+        subCell={(s) => ({ state: s.readiness, tip: `${s.title}: ${PLAIN[s.readiness] ?? lbl(v, s.readiness)}` })} />
+      <DataTable caption="Issues and sub-questions by readiness" head={["Issue", "Issue readiness", "Sub-question", "Title", "Sub-question readiness"]}
+        rows={d.subs.map((s) => { const i = d.issues.find((x) => x.code === s.parent); return [s.parent, i ? lbl(v, i.readiness) : "", s.code, s.title, lbl(v, s.readiness)]; })} />
+    </>
+  );
+}
+
+/** 2. Evidence map: strongest evidence recorded per sub-question. */
+export function EvidenceMap({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
+  const subLevel = (s: ChartData["subs"][number]) => evidenceLevel([...(s.evidence_quality ?? []), ...(s.item_quality ?? [])]);
+  const issueLevel = (i: ChartData["issues"][number]) => {
+    const levels = d.subs.filter((s) => s.parent === i.code).map(subLevel);
+    const own = evidenceLevel(d.issueEvidence[i.code] ?? []);
+    return [...levels, own].reduce((a, b) => (EVIDENCE_LEVELS.indexOf(b) > EVIDENCE_LEVELS.indexOf(a) ? b : a), "none" as (typeof EVIDENCE_LEVELS)[number]);
+  };
+  const regTip = (s: ChartData["subs"][number]) => `maturity ${lbl2(v, "maturity", s.maturity)}, regulatory ${lbl2(v, "regulatory_status", s.regulatory_status)}, ${s.context_sources} context source(s), ${s.items} evidence item(s)`;
+  return (
+    <>
+      <GridMap d={d} scale={EV_SCALE} link={link} label="Evidence map of all sub-questions" issueHead="Issue (best of its sub-questions)"
+        legend={<div className="chart-legend" aria-hidden="true">{EVIDENCE_LEVELS.map((l) => <span key={l}><span className="swatch" style={{ background: EV_SCALE[l].fill }} /> {EV_SCALE[l].plain}</span>)}</div>}
+        issueCell={(i) => { const l = issueLevel(i); return { state: l, tip: `${i.title}: best evidence ${EV_SCALE[l].plain}` }; }}
+        subCell={(s) => { const l = subLevel(s); return { state: l, tip: `${s.title}: ${EV_SCALE[l].plain}; ${regTip(s)}` }; }} />
+      <p className="small muted">Context sources cited by the register (laws, guidance, reports) describe the problem; they are not counted as evidence that a solution works.</p>
+      <DataTable caption="Evidence level per sub-question" head={["Sub-question", "Title", "Evidence level", "Maturity", "Regulatory status", "Context sources", "Evidence items"]}
+        rows={d.subs.map((s) => [s.code, s.title, EV_SCALE[subLevel(s)].short, lbl2(v, "maturity", s.maturity), lbl2(v, "regulatory_status", s.regulatory_status), s.context_sources, s.items])} />
+    </>
+  );
+}
+const lbl2 = (v: VocabMap, vocab: string, code: string) => v.get(vocab)?.find((t) => t.code === code)?.label ?? code;
 
 /** 4. Evidence coverage: issue × record type, numbers in cells, shading relative to each column's maximum. */
 export function CoverageTable({ d, link = true }: { d: ChartData; link?: boolean }) {
@@ -315,7 +378,11 @@ export function storyLines(d: ChartData) {
   const rank = (r: string) => READINESS_ORDER.indexOf(r as (typeof READINESS_ORDER)[number]);
   const masked = d.issues.filter((i) => d.subs.some((s) => s.parent === i.code && rank(s.readiness) >= 0 && rank(s.readiness) < rank(i.readiness)));
   const moving = d.subs.filter((s) => ["under_validation", "partially_resolved", "resolved"].includes(s.readiness));
+  const evLevels = d.subs.map((s) => evidenceLevel([...(s.evidence_quality ?? []), ...(s.item_quality ?? [])]));
+  const evCount = (l: string) => evLevels.filter((x) => x === l).length;
+  const reported = d.subs.filter((_, k) => evLevels[k] === "reported").map((s) => s.code);
   return {
+    evidence: `${evCount("none")} of ${d.subs.length} sub-questions have no evidence recorded at all. ${evCount("reported")} rest only on stakeholder statements (${reported.join(", ")}), ${evCount("published")} on published material, and ${evCount("independent") + evCount("verified")} on independent or verified evidence. Most of the register describes problems; proof that solutions work is still to be collected.`,
     map: `${masked.length} of ${n} issues are rated more advanced than at least one of their own sub-questions (${codes(masked)}): the issue-level rating hides open questions. Movement is concentrated in ${moving.length} sub-questions (${moving.map((s) => s.code).join(", ")}); every other sub-question is open or at the candidate stage.`,
     readiness: `${cand.length} of ${n} issues have candidate solutions but incomplete evidence or acceptance; ${open.length} are open (${codes(open)}); ${adv.length} are under validation or partially resolved (${codes(adv)}); ${res.length} resolved. Readiness is a provisional editorial judgement, not a compliance score.`,
     impact: `${hh.length} issues combine the highest impact and highest effort (${codes(hh)}). ${hl.length ? `${hl.length} high-impact issues need comparatively low effort (${codes(hl)}).` : "No high-impact issue is rated low effort."} Impact and effort are the workbook's unconfirmed 1–4 prioritisation inputs.`,
