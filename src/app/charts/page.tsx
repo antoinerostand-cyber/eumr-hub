@@ -3,14 +3,15 @@ import { requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { chartData } from "@/lib/charts";
 import { loadVocab } from "@/lib/vocab";
-import { CoverageTable, ImpactEffort, ReadinessByCommunity, storyLines, SubIssueReadiness } from "@/components/charts";
+import { CoverageTable, ImpactEffort, ReadinessByCommunity, ReadinessMap, storyLines, SubIssueReadiness } from "@/components/charts";
 import { PrintButton } from "@/components/PrintButton";
 import { fmtDate, type SP } from "@/components/ui";
 
 const CHARTS = [
+  { id: "0", title: "Readiness map: every issue and its sub-questions", key: "map" },
   { id: "1", title: "Issue readiness by lead community", key: "readiness" },
   { id: "2", title: "Impact and effort of the 22 issues", key: "impact" },
-  { id: "3", title: "Readiness of the detailed investigation questions", key: "sub" },
+  { id: "3", title: "Sub-question readiness by lead community", key: "sub" },
   { id: "4", title: "Where evidence is missing: linked records per issue", key: "coverage" },
 ] as const;
 
@@ -23,6 +24,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const { d, v } = await withUser(user.id, async (db) => ({ d: await chartData(db), v: await loadVocab(db) }));
   const story = storyLines(d);
   const body: Record<string, React.ReactNode> = {
+    "0": <ReadinessMap d={d} v={v} />,
     "1": <ReadinessByCommunity d={d} v={v} />,
     "2": <ImpactEffort d={d} v={v} />,
     "3": <SubIssueReadiness d={d} v={v} />,
@@ -53,10 +55,15 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
         {subtitle && <p><strong>{subtitle}</strong></p>}
         <p className="small">Data as of {fmtDate(d.asOf)} · {d.issues.length} issues · source: EUMR implementation register (working framework) · generated for {user.displayName}</p>
         <div className="confidential">CONFIDENTIAL – for discussion. Provisional working assessment; not a legal compliance determination, regulatory approval or proof of emission reductions.</div>
+        <h3>What the data says</h3>
+        <ol className="key-messages">
+          {CHARTS.filter((c) => include.has(c.id)).map((c) => <li key={c.id}><strong>{c.title}.</strong> {story[c.key]}</li>)}
+        </ol>
+        <p className="small muted">Each statement is computed from the register at the date above; see the following pages for the underlying charts.</p>
       </header>
 
       {CHARTS.filter((c) => include.has(c.id)).map((c, k) => (
-        <section key={c.id} className={`chart-section ${k > 0 && c.id === "4" ? "pagebreak" : ""}`}>
+        <section key={c.id} className={`chart-section ${k === 0 || c.id === "4" || c.id === "1" ? "pagebreak" : ""}`}>
           <h2>{c.id}. {c.title}</h2>
           <p className="story">{story[c.key]}</p>
           {body[c.id]}

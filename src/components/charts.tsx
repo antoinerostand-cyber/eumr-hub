@@ -10,13 +10,18 @@ import type { ChartData } from "@/lib/charts";
 import type { VocabMap } from "@/lib/vocab";
 
 export const READINESS_ORDER = ["open", "candidate_solutions", "under_validation", "partially_resolved", "resolved"] as const;
-export const RAMP: Record<string, { fill: string; ink: string }> = {
-  open: { fill: "#84b9f3", ink: "#191919" },
-  candidate_solutions: { fill: "#519ced", ink: "#191919" },
-  under_validation: { fill: "#257de0", ink: "#ffffff" },
-  partially_resolved: { fill: "#1b64be", ink: "#ffffff" },
-  resolved: { fill: "#0e3d7e", ink: "#ffffff" },
-  not_assessed: { fill: "#d6d6d6", ink: "#191919" },
+/*
+ * Traffic-light scale requested by the user (red = open → green = resolved). Red and dark green are
+ * close for protan/deutan readers, so every mark ALSO carries the state name or count as text and a
+ * legend is always shown: colour is never the only cue.
+ */
+export const RAMP: Record<string, { fill: string; ink: string; short: string }> = {
+  open: { fill: "#c62d2d", ink: "#ffffff", short: "Open" },
+  candidate_solutions: { fill: "#ee7d33", ink: "#191919", short: "Candidate" },
+  under_validation: { fill: "#f2c94c", ink: "#191919", short: "Validating" },
+  partially_resolved: { fill: "#3f9d5a", ink: "#ffffff", short: "Partial" },
+  resolved: { fill: "#1e7b3a", ink: "#ffffff", short: "Resolved" },
+  not_assessed: { fill: "#d6d6d6", ink: "#191919", short: "n/a" },
 };
 const INK = "#191919", INK2 = "#666666", GRID = "#e7e7e7", AXIS = "#c2c2c2";
 const lbl = (v: VocabMap, code: string) => v.get("readiness")?.find((t) => t.code === code)?.label ?? code;
@@ -140,39 +145,111 @@ export function ImpactEffort({ d, v, link = true }: { d: ChartData; v: VocabMap;
   );
 }
 
-/** 3. Sub-issue readiness: one horizontal bar per state (single series). */
+/** 3. Sub-issue readiness by lead community (stacked, same scale as chart 1). */
 export function SubIssueReadiness({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
-  const states = [...READINESS_ORDER, "not_assessed"];
-  const counts = states.map((s) => d.subReadiness.filter((r) => r.readiness === s).reduce((a, r) => a + r.n, 0));
-  const total = counts.reduce((a, b) => a + b, 0) || 1;
-  const shown = states.map((s, k) => ({ s, n: counts[k] })).filter((r) => r.n > 0 || r.s !== "not_assessed");
-  const max = Math.max(1, ...counts);
-  const W = 720, labelW = 170, barH = 24, gap = 12, plotW = W - labelW - 110;
-  const H = shown.length * (barH + gap) + 4;
+  const rows = d.communities.map((c) => {
+    const counts = READINESS_ORDER.map((r) => d.subReadiness.filter((x) => x.community_code === c.code && x.readiness === r).reduce((a, x) => a + x.n, 0));
+    return { ...c, counts, total: counts.reduce((a, b) => a + b, 0) };
+  });
+  const max = Math.max(1, ...rows.map((r) => r.total));
+  const W = 720, labelW = 210, barH = 30, gap = 18, top = 8, plotW = W - labelW - 40;
+  const H = top + rows.length * (barH + gap) + 24;
+  const x = (n: number) => (n / max) * plotW;
+  const ticks = Array.from({ length: Math.floor(max / 5) + 1 }, (_, k) => k * 5);
   return (
     <figure className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sub-issues by readiness">
-        <line x1={labelW} x2={labelW} y1={0} y2={H} stroke={AXIS} />
-        {shown.map(({ s, n }, k) => {
-          const y = k * (barH + gap) + 2;
-          const w = (n / max) * plotW;
-          const bar = (
-            <g>
-              <title>{`${lbl(v, s)}: ${n} of ${total} sub-issues`}</title>
-              <rect x={labelW} y={y} width={Math.max(n ? 4 : 0, w)} height={barH} rx={3} fill={RAMP[s].fill} />
-            </g>
-          );
+      <ReadinessLegend v={v} />
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Sub-issue readiness by lead community, stacked bars">
+        {ticks.map((k) => (
+          <g key={k}>
+            <line x1={labelW + x(k)} x2={labelW + x(k)} y1={top - 4} y2={H - 22} stroke={k === 0 ? AXIS : GRID} />
+            <text x={labelW + x(k)} y={H - 6} fontSize="11" fill={INK2} textAnchor="middle">{k}</text>
+          </g>
+        ))}
+        {rows.map((r, ri) => {
+          const y = top + ri * (barH + gap);
+          let acc = 0;
           return (
-            <g key={s}>
-              <text x={labelW - 10} y={y + barH / 2 + 4} fontSize="13" fill={INK} textAnchor="end">{lbl(v, s)}</text>
-              {link ? <a href={`/issues?expand=1`}>{bar}</a> : bar}
-              <text x={labelW + w + 8} y={y + barH / 2 + 4} fontSize="12" fill={INK}>{n} <tspan fill={INK2}>({Math.round((n / total) * 100)}%)</tspan></text>
+            <g key={r.code}>
+              <text x={labelW - 10} y={y + barH / 2 + 4} fontSize="13" fill={INK} textAnchor="end">{r.name}</text>
+              {r.counts.map((n, si) => {
+                if (!n) return null;
+                const s = READINESS_ORDER[si];
+                const x0 = labelW + x(acc);
+                const w = Math.max(0, x(n) - 2);
+                acc += n;
+                const mark = (
+                  <g>
+                    <title>{`${r.name} – ${lbl(v, s)}: ${n} sub-issue${n > 1 ? "s" : ""}`}</title>
+                    <rect x={x0} y={y} width={w} height={barH} rx={3} fill={RAMP[s].fill} />
+                    {w > 16 && <text x={x0 + w / 2} y={y + barH / 2 + 4} fontSize="12" fill={RAMP[s].ink} textAnchor="middle">{n}</text>}
+                  </g>
+                );
+                return link ? <a key={s} href={`/issues?community=${r.code}&expand=1`}>{mark}</a> : <g key={s}>{mark}</g>;
+              })}
+              <text x={labelW + x(r.total) + 6} y={y + barH / 2 + 4} fontSize="12" fill={INK2}>{r.total}</text>
             </g>
           );
         })}
       </svg>
-      <DataTable caption="Sub-issues by readiness" head={["Readiness", "Sub-issues", "Share"]}
-        rows={shown.map(({ s, n }) => [lbl(v, s), n, `${Math.round((n / total) * 100)}%`])} />
+      <DataTable caption="Sub-issues by lead community and readiness" head={["Lead community", ...READINESS_ORDER.map((s) => lbl(v, s)), "Total"]}
+        rows={rows.map((r) => [r.name, ...r.counts, r.total])} />
+    </figure>
+  );
+}
+
+/** 0. Readiness map: every issue and its sub-issues on one page, grouped by community. */
+export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
+  const maxSubs = Math.max(1, ...d.issues.map((i) => d.subs.filter((s) => s.parent === i.code).length));
+  const W = 760, labelW = 250, issueW = 92, cellW = (W - labelW - issueW - 16) / maxSubs, rowH = 25, headH = 22;
+  type Line = { kind: "head"; name: string } | { kind: "issue"; i: ChartData["issues"][number] };
+  const lines: Line[] = [];
+  for (const c of d.communities) {
+    const its = d.issues.filter((i) => i.communityCode === c.code);
+    if (!its.length) continue;
+    lines.push({ kind: "head", name: c.name });
+    its.forEach((i) => lines.push({ kind: "issue", i }));
+  }
+  let y = 22;
+  const rows = lines.map((l) => {
+    const top = y;
+    y += l.kind === "head" ? headH : rowH;
+    return { l, top };
+  });
+  const H = y + 4;
+  const cell = (x: number, top: number, w: number, code: string, state: string, title: string, href: string, bold = false) => {
+    const c = RAMP[state] ?? RAMP.not_assessed;
+    const g = (
+      <g>
+        <title>{`${code} ${title} – ${lbl(v, state)}`}</title>
+        <rect x={x + 1} y={top + 2} width={w - 2} height={rowH - 4} rx={3} fill={c.fill} />
+        <text x={x + w / 2} y={top + rowH / 2 + 4} fontSize="10.5" fontWeight={bold ? 700 : 500} fill={c.ink} textAnchor="middle">{`${code} · ${c.short}`}</text>
+      </g>
+    );
+    return link ? <a key={code} href={href}>{g}</a> : <g key={code}>{g}</g>;
+  };
+  return (
+    <figure className="chart">
+      <ReadinessLegend v={v} />
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Readiness map of all issues and sub-issues">
+        <text x={labelW + issueW / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Issue (editorial)</text>
+        <text x={labelW + issueW + 16 + (cellW * maxSubs) / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Sub-issues (investigation questions)</text>
+        {rows.map(({ l, top }, k) => {
+          if (l.kind === "head") return <text key={`h${k}`} x={0} y={top + 16} fontSize="12.5" fontWeight="700" fill={INK}>{l.name}</text>;
+          const i = l.i;
+          const subs = d.subs.filter((s) => s.parent === i.code);
+          const t = i.title.length > 36 ? i.title.slice(0, 35) + "…" : i.title;
+          return (
+            <g key={i.code}>
+              <text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text>
+              {cell(labelW, top, issueW, `#${i.code}`, i.readiness, i.title, `/issues/${i.code}`, true)}
+              {subs.map((s, n) => cell(labelW + issueW + 16 + n * cellW, top, cellW, s.code, s.readiness, s.title, `/sub-issues/${s.code}`))}
+            </g>
+          );
+        })}
+      </svg>
+      <DataTable caption="Issues and sub-issues by readiness" head={["Issue", "Issue readiness", "Sub-issue", "Sub-issue title", "Sub-issue readiness"]}
+        rows={d.subs.map((s) => { const i = d.issues.find((x) => x.code === s.parent); return [s.parent, i ? lbl(v, i.readiness) : "", s.code, s.title, lbl(v, s.readiness)]; })} />
     </figure>
   );
 }
@@ -235,10 +312,14 @@ export function storyLines(d: ChartData) {
   const hl = d.issues.filter((i) => i.impact === 4 && (i.effort ?? 9) <= 2);
   const none = (k: "evidence" | "pilots" | "solutions") => d.issues.filter((i) => !i[k]).length;
   const codes = (l: { code: string }[]) => l.map((i) => `#${i.code}`).join(", ");
+  const rank = (r: string) => READINESS_ORDER.indexOf(r as (typeof READINESS_ORDER)[number]);
+  const masked = d.issues.filter((i) => d.subs.some((s) => s.parent === i.code && rank(s.readiness) >= 0 && rank(s.readiness) < rank(i.readiness)));
+  const moving = d.subs.filter((s) => ["under_validation", "partially_resolved", "resolved"].includes(s.readiness));
   return {
+    map: `${masked.length} of ${n} issues are rated more advanced than at least one of their own sub-questions (${codes(masked)}): the issue-level rating hides open questions. Movement is concentrated in ${moving.length} sub-questions (${moving.map((s) => s.code).join(", ")}); every other sub-question is open or at the candidate stage.`,
     readiness: `${cand.length} of ${n} issues have candidate solutions but incomplete evidence or acceptance; ${open.length} are open (${codes(open)}); ${adv.length} are under validation or partially resolved (${codes(adv)}); ${res.length} resolved. Readiness is a provisional editorial judgement, not a compliance score.`,
     impact: `${hh.length} issues combine the highest impact and highest effort (${codes(hh)}). ${hl.length ? `${hl.length} high-impact issues need comparatively low effort (${codes(hl)}).` : "No high-impact issue is rated low effort."} Impact and effort are the workbook's unconfirmed 1–4 prioritisation inputs.`,
     sub: `At the level of the ${subTotal} investigation questions, ${subOpen} (${Math.round((subOpen / Math.max(1, subTotal)) * 100)}%) have no documented route yet, and ${subAdv} are under validation or beyond. Detailed questions are less advanced than the issue-level picture suggests.`,
-    coverage: `${none("evidence")} of ${n} issues have no evidence item linked yet, ${none("pilots")} have no pilot and ${none("solutions")} have no solution or research lead linked. These empty cells are the research agenda.`,
+    coverage: `${none("evidence")} of ${n} issues have no evidence item linked yet, ${none("pilots")} ${none("pilots") === 1 ? "has" : "have"} no pilot and ${none("solutions")} ${none("solutions") === 1 ? "has" : "have"} no solution or research lead linked. These empty cells are the research agenda.`,
   };
 }

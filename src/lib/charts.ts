@@ -18,6 +18,8 @@ export async function chartData(db: Db) {
        from app.issues i`),
     db.query<{ as_of: Date | null }>(`select max(updated_at) as as_of from app.records`),
   ]);
+  const subs = await db.query<{ code: string; title: string; readiness: string; maturity: string; regulatory_status: string; parent: string }>(
+    `select s.code, s.title, s.readiness, s.maturity, s.regulatory_status, i.code as parent from app.sub_issues s join app.issues i on i.id = s.parent_issue_id order by s.code`);
   const ex = new Map(extra.rows.map((r) => [r.code, r]));
   return {
     issues: issues.map((i) => ({
@@ -29,6 +31,7 @@ export async function chartData(db: Db) {
     })),
     communities: communities.map((c) => ({ code: c.code as string, name: c.name as string })),
     subReadiness: sub.rows,
+    subs: subs.rows,
     asOf: asOf.rows[0]?.as_of ?? null,
   };
 }
