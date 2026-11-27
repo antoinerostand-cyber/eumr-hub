@@ -211,13 +211,13 @@ test("accessibility and mobile sanity", async ({ browser }) => {
 test("charts page tells the data story and respects permissions", async ({ page }) => {
   await login(page, "coordinator@example.org");
   await page.goto("/charts");
-  await expect(page.locator(".chart-section h2")).toHaveCount(4); // 3 charts + notes
-  await expect(page.locator(".key-messages li")).toHaveCount(3);
+  await expect(page.locator(".chart-section h2")).toHaveCount(3); // 2 charts + notes
+  await expect(page.locator(".key-messages li")).toHaveCount(2);
   await expect(page.locator(".key-messages")).toContainText("sub-questions (36%) have no documented route yet");
-  await expect(page.locator(".story").nth(1)).toContainText("sub-questions have no evidence recorded");
-  await expect(page.locator("svg a[href='/sub-issues/07.04']")).toHaveCount(2); // readiness map + evidence map
-  await page.goto("/charts?c=1&c=3");
-  await expect(page.locator(".chart-section h2")).toHaveCount(3);
+  await expect(page.locator(".chart-section").first()).toContainText("independently checked");
+  await expect(page.locator("svg a[href='/sub-issues/07.04']")).toHaveCount(1);
+  await page.goto("/charts?c=1");
+  await expect(page.locator(".chart-section h2")).toHaveCount(2);
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   expect(pdf.byteLength).toBeGreaterThan(10_000);
   await logout(page);

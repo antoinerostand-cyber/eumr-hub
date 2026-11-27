@@ -286,6 +286,13 @@ export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap;
       <GridMap d={d} scale={RAMP} link={link} label="Readiness map of all sub-questions"
         legend={<ReadinessLegend />}
         subCell={(s) => ({ state: s.readiness, tip: `${s.title}: ${PLAIN[s.readiness] ?? lbl(v, s.readiness)}` })} />
+      {(() => {
+        const reportedOnly = d.subs.filter((s) => ["under_validation", "partially_resolved", "resolved"].includes(s.readiness)
+          && evidenceLevel([...(s.evidence_quality ?? []), ...(s.item_quality ?? [])]) === "reported");
+        return reportedOnly.length ? (
+          <p className="small muted">Note: {reportedOnly.map((s) => s.code).join(", ")} rest only on information reported by the stakeholder running the test; it has not been independently checked.</p>
+        ) : null;
+      })()}
       <DataTable caption="Sub-questions by readiness" head={["Issue", "Sub-question", "Title", "Readiness"]}
         rows={d.subs.map((s) => [s.parent, s.code, s.title, lbl(v, s.readiness)])} />
     </>
