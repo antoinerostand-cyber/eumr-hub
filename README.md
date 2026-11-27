@@ -92,6 +92,7 @@ Latest results: see `docs/handover.md`.
 
 | File | Content |
 |---|---|
+| `docs/installation-windows.md` | Guide pas à pas pour Windows (`setup-windows.cmd`, `start-windows.cmd`) |
 | `docs/handover.md` | Implementation summary (P0/P1/P2), test results, walkthrough, limitations, next steps |
 | `docs/architecture.md` | Architecture, schema diagram, request flow, module layout |
 | `docs/data-dictionary.md` | Every table and column (generated from the schema) |
