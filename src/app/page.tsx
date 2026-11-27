@@ -4,11 +4,13 @@ import { withUser } from "@/lib/db";
 import { dashboard, listCommunities } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
 import { Empty, fmtDate, Readiness, VBadge } from "@/components/ui";
+import { chartData } from "@/lib/charts";
+import { ReadinessByCommunity } from "@/components/charts";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const { d, v, communities } = await withUser(user.id, async (db) => ({ d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db) }));
+  const { d, v, communities, cd } = await withUser(user.id, async (db) => ({ d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db), cd: await chartData(db) }));
   const states = (v.get("readiness") ?? []).filter((t) => t.code !== "not_assessed");
   const cell = (comm: string, r: string) => d.byCommunity.find((x) => x.code === comm && x.readiness === r)?.n ?? 0;
   const t = d.totals;
@@ -39,6 +41,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
       </div>
 
       <h2>Issue readiness by lead community</h2>
+      <ReadinessByCommunity d={cd} v={v} />
+      <p className="small"><Link href="/charts">All charts and PDF export →</Link></p>
       <div className="table-wrap">
         <table>
           <caption className="skip">Number of issues per readiness state and lead community</caption>

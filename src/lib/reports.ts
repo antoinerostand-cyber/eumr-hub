@@ -3,6 +3,7 @@
  * record IDs it includes; a saved snapshot is readable only by users who can read all of them.
  */
 import type { Db } from "./db";
+import { chartData } from "./charts";
 import { dashboard, getIssue, issueDetail, listIssues, listPilots, listActions } from "./queries";
 
 export type Report = {
@@ -40,7 +41,7 @@ export async function buildReport(db: Db, template: string, param: string): Prom
     const ids = [...issues.map((i) => i.id), ...pilots.map((p) => p.id), ...actions.map((a) => a.id)];
     return {
       template, title: "Executive readiness report", asOf: dash.totals.as_of ? new Date(dash.totals.as_of).toISOString() : now, generatedAt: now,
-      scopeNote: DISCLAIMER, recordIds: ids, data: { dash, issues, pilots, actions },
+      scopeNote: DISCLAIMER, recordIds: ids, data: { dash, issues, pilots, actions, charts: await chartData(db) },
     };
   }
   if (template === "organisation") {

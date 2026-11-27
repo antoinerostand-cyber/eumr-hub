@@ -35,7 +35,7 @@ test("dashboard reproduces readiness distribution from data", async ({ page }) =
   await expect(page.locator(".grid4")).toContainText("22");
   await expect(page.locator(".grid4")).toContainText("69");
   await expect(page.locator(".grid4")).toContainText("110");
-  await page.click("table >> text=Commercial & Supply Chain");
+  await page.getByRole("link", { name: "Commercial & Supply Chain", exact: true }).click();
   await expect(page.locator("h1")).toHaveText("Commercial & Supply Chain");
 });
 
@@ -206,4 +206,20 @@ test("accessibility and mobile sanity", async ({ browser }) => {
     expect(unlabeled, `unlabelled controls on ${u}`).toBe(0);
   }
   await ctx.close();
+});
+
+test("charts page tells the data story and respects permissions", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.goto("/charts");
+  await expect(page.locator(".chart-section h2")).toHaveCount(5); // 4 charts + notes
+  await expect(page.locator(".story").first()).toContainText("of 22 issues have candidate solutions");
+  await expect(page.locator("svg a[href='/issues?community=MV&readiness=candidate_solutions']")).toHaveCount(1);
+  await page.goto("/charts?c=1&c=3");
+  await expect(page.locator(".chart-section h2")).toHaveCount(3);
+  const pdf = await page.pdf({ format: "A4", printBackground: true });
+  expect(pdf.byteLength).toBeGreaterThan(10_000);
+  await logout(page);
+  await login(page, "contributor.b@example.org");
+  await page.goto("/charts");
+  await expect(page.locator(".story").first()).toContainText("of 0 issues");
 });
