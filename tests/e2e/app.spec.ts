@@ -1,0 +1,209 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const PW = "local-demo-password";
+
+async function login(page: Page, email: string) {
+  await page.goto("/login");
+  await page.fill("#email", email);
+  await page.fill("#password", PW);
+  await Promise.all([page.waitForURL("/"), page.click("button[type=submit]")]);
+}
+async function logout(page: Page) {
+  await page.click("text=Sign out");
+  await page.waitForURL("/login");
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("anonymous access is blocked; public pages disabled by default", async ({ page, request }) => {
+  await page.goto("/issues/03");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.locator("body")).not.toContainText("Certification attribute transfer");
+  expect((await request.get("/public", { maxRedirects: 0 })).status()).toBe(404);
+  expect((await request.get("/export/issues?format=csv", { maxRedirects: 0 })).status()).toBe(307);
+  await page.goto("/login");
+  await page.fill("#email", "researcher@example.org");
+  await page.fill("#password", "wrong-password-123");
+  await page.click("button[type=submit]");
+  await expect(page.locator(".flash.err")).toContainText("Sign-in failed");
+});
+
+test("dashboard reproduces readiness distribution from data", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  const total = page.locator("tbody tr").filter({ has: page.locator("th", { hasText: /^Total$/ }) });
+  await expect(total.locator("td")).toHaveText(["2", "18", "1", "1", "0", "22"]);
+  await expect(page.locator(".grid4")).toContainText("22");
+  await expect(page.locator(".grid4")).toContainText("69");
+  await expect(page.locator(".grid4")).toContainText("110");
+  await page.click("table >> text=Commercial & Supply Chain");
+  await expect(page.locator("h1")).toHaveText("Commercial & Supply Chain");
+});
+
+test("researcher works on #03: views, adds one evidence record linked to #03 and #19, challenges without overwriting", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  await page.goto("/issues/03");
+  await expect(page.locator("h1")).toContainText("Certification attribute transfer");
+  for (const s of ["03.01", "Problem owner", "Solution provider", "Operational user", "Independent evaluator", "Decision authority", "What remains unproven", "R05", "SOL-001", "PIL-001"]) {
+    await expect(page.locator("main")).toContainText(s);
+  }
+  await page.click("text=Contribute evidence");
+  await expect(page.locator("h1")).toHaveText("New evidence item");
+  await page.fill("textarea[name=claim]", "E2E synthetic observation on registry retirement controls");
+  await page.fill("input[name=locator]", "Section 4, p. 12");
+  await expect(page.locator('input[name="_link_issue"]').nth(2)).toBeChecked(); // #03 preselected
+  await page.locator("label", { hasText: "19 – Reporting systems and interoperability" }).locator("input").check();
+  await page.selectOption("select[name=_link_source]", { label: "R05 – Commission Recommendation (EU) 2026/1834, model clauses and complex supply chains" });
+  await page.click("button:has-text('Create evidence item')");
+  await expect(page).toHaveURL(/\/evidence\/items\/EV-\d{4}\?saved=1/);
+  const code = (await page.locator("h1 .code").textContent())!.trim();
+  await expect(page.locator("main")).toContainText("#03");
+  await expect(page.locator("main")).toContainText("#19");
+
+  // persists across sessions and appears once on both issues
+  await logout(page);
+  await login(page, "researcher@example.org");
+  for (const i of ["03", "19"]) {
+    await page.goto(`/issues/${i}`);
+    await expect(page.locator("main")).toContainText(code);
+  }
+  await page.goto("/evidence?tab=items");
+  await expect(page.locator("tbody tr", { hasText: "E2E synthetic observation" })).toHaveCount(1);
+
+  // challenge is queued; assessment unchanged
+  await page.goto("/issues/03");
+  await page.click("text=Record a challenge to this assessment");
+  await page.fill("#cf", "readiness");
+  await page.fill("#cs", "E2E: readiness should be Open for unknown-origin volumes");
+  await page.click("button:has-text('Submit challenge')");
+  await expect(page.locator(".flash.ok")).toContainText("assessment was not changed");
+  await expect(page.locator(".lede").first()).toContainText("Candidate solutions");
+  await page.goto("/review");
+  await expect(page.locator("main")).toContainText("E2E: readiness should be Open");
+
+  // readiness change requires a rationale and is recorded in history
+  await page.goto("/issues/03");
+  await page.click("text=Edit issue");
+  await page.selectOption("#f-readiness", "under_validation");
+  await page.click("button:has-text('Save changes')");
+  await expect(page.locator(".flash.err")).toContainText("rationale is required");
+  await page.selectOption("#f-readiness", "under_validation");
+  await page.fill("#rr", "E2E rationale: pilot testing reported for defined LNG scope");
+  await page.click("button:has-text('Save changes')");
+  await expect(page).toHaveURL(/\/issues\/03\?saved=1/);
+  await expect(page.locator("main")).toContainText("E2E rationale");
+});
+
+test("Trace & Claim vs Book & Claim comparison keeps limitations visible; pilot not shown as accepted", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  await page.goto("/solutions/compare?c=SOL-001&c=SOL-009");
+  const t = page.locator("table");
+  await expect(t).toContainText("Trace & Claim actual LNG cargo pilot");
+  await expect(t).toContainText("Open Book & Claim scheme and interoperability");
+  await expect(t).toContainText("unknown-producer use case not demonstrated");
+  await expect(t).toContainText("no regulatory decision recorded");
+  await expect(t).toContainText("Validation sought");
+  await page.goto("/pilots/PIL-001");
+  await expect(page.locator(".notice")).toContainText("not shown as accepted");
+  await expect(page.locator(".notice")).toContainText("not evidence of global emission reductions");
+});
+
+test("regulatory leads filter by jurisdiction and issue; crosswalk stays unreviewed", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  await page.goto("/regulations?jurisdiction=Alberta&issue=12");
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr")).toContainText("research lead");
+  await page.goto("/regulations?kind=documented");
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+  await page.goto("/new/requirement");
+  await page.fill("input[name=instrument]", "Regulation (EU) 2024/1787");
+  await page.fill("input[name=provision]", "Article 27(1)");
+  await page.click("button:has-text('Create')");
+  await expect(page).toHaveURL(/crosswalk/);
+  await expect(page.locator("tr", { hasText: "Article 27(1)" })).toContainText("unreviewed");
+});
+
+test("reports and exports use authorised values, IDs and filters", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  await page.goto("/reports/issue/03");
+  await expect(page.locator("article")).toContainText("CONFIDENTIAL");
+  await expect(page.locator("article")).toContainText("[R05]");
+  await expect(page.locator("article")).toContainText("not a legal compliance determination");
+  await page.goto("/reports/executive");
+  await expect(page.locator("article")).toContainText("No compliance percentage");
+  const res = await page.request.get("/export/issues?community=CSC&format=csv");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["cache-control"]).toContain("no-store");
+  const csv = await res.text();
+  expect(csv).toContain("Filters: community=CSC");
+  expect(csv).toMatch(/\r\n01,Producer identification/);
+  expect(csv).not.toContain("Measurement & Verification");
+  const x = await page.request.get("/export/sub-issues?format=xlsx");
+  expect(x.headers()["content-type"]).toContain("spreadsheetml");
+});
+
+test("unrelated contributor sees nothing: no records, titles, counts or direct-URL access", async ({ page }) => {
+  await login(page, "contributor.b@example.org");
+  await expect(page.locator(".grid4")).not.toContainText("22");
+  await page.goto("/issues");
+  await expect(page.locator("tbody tr")).toHaveCount(0);
+  for (const u of ["/issues/03", "/evidence/items/EV-0001", "/solutions/SOL-001", "/reports/issue/03"]) {
+    const r = await page.goto(u);
+    expect(r!.status()).toBe(404);
+  }
+  await page.goto("/search?q=E2E synthetic observation");
+  await expect(page.locator("main")).toContainText("No accessible results");
+  const csv = await (await page.request.get("/export/evidence?format=csv")).text();
+  expect(csv).not.toContain("E2E synthetic");
+});
+
+test("administrator manages accounts but cannot read content", async ({ page }) => {
+  await login(page, "admin@example.org");
+  await page.goto("/admin");
+  await expect(page.locator("h1")).toHaveText("Administration");
+  await page.fill("input[name=email]", "invitee@example.org");
+  await page.fill("input[name=display_name]", "Invited Researcher");
+  await page.click("button:has-text('Create invitation')");
+  const link = (await page.locator(".flash.ok code").textContent())!;
+  expect(link).toMatch(/\/invite\/[A-Za-z0-9_-]{40,}/);
+  const r = await page.goto("/issues/03");
+  expect(r!.status()).toBe(404);
+  await logout(page);
+  await page.goto(new URL(link).pathname);
+  await page.fill("#p1", "a-long-enough-password");
+  await page.fill("#p2", "a-long-enough-password");
+  await page.click("button:has-text('Set password')");
+  await expect(page).toHaveURL(/accepted=1/);
+  await page.fill("#email", "invitee@example.org");
+  await page.fill("#password", "a-long-enough-password");
+  await page.click("button[type=submit]");
+  await expect(page).toHaveURL("/");
+});
+
+test("private pages are not cacheable; security headers present", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  const r = await page.goto("/issues");
+  const h = r!.headers();
+  expect(h["cache-control"]).toContain("no-store");
+  expect(h["x-frame-options"]).toBe("DENY");
+  expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+});
+
+test("accessibility and mobile sanity", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  await login(page, "researcher@example.org");
+  for (const u of ["/", "/issues", "/issues/03", "/solutions", "/evidence", "/new/evidence"]) {
+    await page.goto(u);
+    expect(await page.locator("h1").count()).toBe(1);
+    expect(await page.getAttribute("html", "lang")).toBe("en");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(overflow, `horizontal overflow on ${u}`).toBeLessThanOrEqual(1);
+    const unlabeled = await page.evaluate(() =>
+      [...document.querySelectorAll("input:not([type=hidden]), select, textarea")].filter((el) => {
+        const id = el.getAttribute("id");
+        return !el.closest("label") && !el.getAttribute("aria-label") && !(id && document.querySelector(`label[for="${id}"]`)) && !el.closest("[role=group][aria-labelledby]");
+      }).length);
+    expect(unlabeled, `unlabelled controls on ${u}`).toBe(0);
+  }
+  await ctx.close();
+});

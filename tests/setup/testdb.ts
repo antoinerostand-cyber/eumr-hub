@@ -1,0 +1,44 @@
+/**
+ * Builds an isolated test database (eumr_test): drop → roles → migrations → import of the actual
+ * workbook → demo users → SYNTHETIC security fixtures. Never touches the development database.
+ */
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { loadEnv } from "../../scripts/env";
+
+export const TEST_DB = "eumr_test";
+export const ROOT = path.resolve(__dirname, "../..");
+export const WORKBOOK = path.join(ROOT, "data", "RP_EUMR_Implementation_Register.xlsx");
+export const DEMO_PASSWORD = "local-demo-password";
+
+const swapDb = (url: string) => {
+  const u = new URL(url);
+  u.pathname = `/${TEST_DB}`;
+  return u.toString();
+};
+
+/** Point all DATABASE_* variables at the test database (idempotent). */
+export function configureTestEnv() {
+  loadEnv(path.join(ROOT, ".env"));
+  for (const k of ["DATABASE_URL", "DATABASE_OWNER_URL", "DATABASE_PUBLIC_URL"]) {
+    if (!process.env[k]) throw new Error(`${k} missing`);
+    process.env[k] = swapDb(process.env[k]!);
+  }
+  return { app: process.env.DATABASE_URL!, owner: process.env.DATABASE_OWNER_URL!, pub: process.env.DATABASE_PUBLIC_URL! };
+}
+
+export async function prepareTestDb() {
+  const env = configureTestEnv();
+  const run = (script: string, args: string[] = []) =>
+    execFileSync(process.execPath, [path.join(ROOT, "node_modules/tsx/dist/cli.mjs"), path.join(ROOT, "scripts", script), ...args], {
+      cwd: ROOT, env: process.env, stdio: "pipe",
+    });
+  run("db-setup.ts", ["--drop"]);
+  run("migrate.ts");
+  const { runImport } = await import("../../src/importer/apply");
+  const s = await runImport({ file: WORKBOOK, commit: true, connectionString: env.owner, operator: "test" });
+  if (!s.committed) throw new Error(`test import failed: ${s.errors} errors`);
+  const { createDemoUsers } = await import("../../scripts/demo-users");
+  await createDemoUsers(env.owner, DEMO_PASSWORD);
+  return env;
+}

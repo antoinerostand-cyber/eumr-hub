@@ -1,0 +1,13 @@
+node_modules/
+.next/
+.env
+.env.local
+.env.*.local
+# Raw workbook and import staging are restricted to the importing team: never commit them.
+data/*
+!data/README.md
+backups/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts

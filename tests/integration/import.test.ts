@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import { runImport } from "../../src/importer/apply";
+import { WORKBOOK } from "../setup/testdb";
+import { readWorkbook } from "../../src/importer/read";
+import { EXPECTED_HEADERS } from "../../src/importer/plan";
+import { splitList } from "../../src/importer/parse";
+import { as, owner, U } from "./helpers";
+
+const count = (table: string) => owner(async (c) => Number((await c.query(`select count(*) from app.${table}`)).rows[0].count));
+
+describe("workbook import (actual data)", () => {
+  it("reproduces the baseline counts", async () => {
+    expect(await count("issues")).toBe(22);
+    expect(await count("sub_issues")).toBe(69);
+    expect(await count("communities")).toBe(4);
+    expect(await count("stakeholder_assignments")).toBe(110);
+    expect(await count("organisations")).toBe(22);
+    expect(await count("solutions")).toBe(9);
+    expect(await count("sources")).toBe(41);
+  });
+
+  it("preserves IDs with leading zeros and links every sub-issue to its parent", async () => {
+    const r = await owner((c) => c.query(`select string_agg(code, ',' order by code) as codes from app.issues`));
+    expect(r.rows[0].codes.split(",")).toEqual(Array.from({ length: 22 }, (_, i) => String(i + 1).padStart(2, "0")));
+    const bad = await owner((c) => c.query(`select s.code from app.sub_issues s join app.issues i on i.id = s.parent_issue_id where s.code not like i.code || '.%'`));
+    expect(bad.rowCount).toBe(0);
+    const sol = await owner((c) => c.query(`select code from app.solutions order by code`));
+    expect(sol.rows.map((x) => x.code)).toEqual(["SOL-001", "SOL-002", "SOL-003", "SOL-004", "SOL-005", "SOL-006", "SOL-007", "SOL-008", "SOL-009"]);
+    const src = await owner((c) => c.query(`select count(*) from app.sources where code in ('R01','A01','A02')`));
+    expect(Number(src.rows[0].count)).toBe(3);
+  });
+
+  it("computes community and readiness distributions from records (not hard-coded)", async () => {
+    const comm = await owner((c) => c.query(`select c.name, count(*)::int n from app.issues i join app.communities c on c.id = i.lead_community_id group by 1 order by 1`));
+    expect(Object.fromEntries(comm.rows.map((r) => [r.name, r.n]))).toEqual({
+      "Commercial & Supply Chain": 6, "Measurement & Verification": 6, "Operations & Engineering": 5, "Regulatory & Institutional": 5,
+    });
+    const rd = await as(U.researcher, async (db) => (await db.query(`select readiness, count(*)::int n from app.issues group by 1`)).rows);
+    expect(Object.fromEntries(rd.map((r) => [r.readiness, r.n]))).toEqual({ open: 2, candidate_solutions: 18, under_validation: 1, partially_resolved: 1 });
+  });
+
+  it("preserves role strings and source links; links organisations only on exact names", async () => {
+    const roles = await owner((c) => c.query(`select role, count(*)::int n from app.stakeholder_assignments group by 1`));
+    expect(roles.rows.every((r) => r.n === 22)).toBe(true);
+    const orig = await owner((c) => c.query(`select candidate_text from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.code = '01' and a.role = 'problem_owner'`));
+    expect(orig.rows[0].candidate_text).toBe("EU importers; traders");
+    const fuzzy = await owner((c) => c.query(`select m.matched_text, o.name from app.stakeholder_assignment_organisations m join app.organisations o on o.id = m.organisation_id where m.matched_text <> o.name`));
+    expect(fuzzy.rowCount).toBe(0);
+    // every issue's linked sources equal the workbook's "Source IDs" cell, exactly
+    const wb = await readWorkbook(WORKBOOK, EXPECTED_HEADERS);
+    const db = await owner((c) => c.query(`select i.code, string_agg(s.code, ',' order by s.code) as codes from app.issue_sources l
+      join app.issues i on i.id = l.issue_id join app.sources s on s.id = l.source_id group by i.code`));
+    const got = Object.fromEntries(db.rows.map((r) => [r.code, r.codes]));
+    for (const row of wb.sheets.get("Issue Register")!.rows) {
+      const expected = splitList(String(row.values["Source IDs"])).sort().join(",");
+      expect(got[String(row.values["Issue ID"])]).toBe(expected);
+    }
+    const pairs = wb.sheets.get("Sub Issues")!.rows.reduce((a, r) => a + new Set(splitList(String(r.values["Source IDs (context)"]))).size, 0);
+    expect(await count("sub_issue_sources")).toBe(pairs);
+  });
+
+  it("seeds records private/draft with provenance and the SOL-001 pilot without invented outcomes", async () => {
+    const env = await owner((c) => c.query(`select distinct access_level, review_status, publication_state from app.records where import_key is not null`));
+    expect(env.rows).toEqual([{ access_level: "internal", review_status: "draft", publication_state: "not_proposed" }]);
+    const prov = await owner((c) => c.query(`select r.source_sheet, r.source_row from app.issues i join app.records r on r.id = i.id where i.code = '03'`));
+    expect(prov.rows[0]).toEqual({ source_sheet: "Issue Register", source_row: 7 });
+    const p = await owner((c) => c.query(`select * from app.pilots`));
+    expect(p.rowCount).toBe(1);
+    expect(p.rows[0]).toMatchObject({ results_status: "not_reported", regulatory_status: "validation_sought", environmental_effect: "unknown", maturity: "m3" });
+    const decisions = await count("regulatory_decisions");
+    expect(decisions).toBe(0);
+    const leads = await owner((c) => c.query(`select distinct record_kind, instrument_status from app.regulatory_precedents`));
+    expect(leads.rows).toEqual([{ record_kind: "research_lead", instrument_status: "not_verified" }]);
+  });
+
+  it("is idempotent and never overwrites later platform edits", async () => {
+    const again = await runImport({ file: WORKBOOK, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
+    const changed = Object.values(again.perType).reduce((a, v) => a + v.inserted + v.updated + v.conflicts, 0);
+    expect(changed).toBe(0);
+    expect(await count("issues")).toBe(22);
+
+    // a researcher edits #05; the import must keep the edit and report a conflict when the source differs
+    await as(U.researcher, (db) => db.query(`update app.issues set next_test = 'Edited in platform' where code = '05'`));
+    await owner((c) => c.query(`update app.records set import_hash = 'stale' where record_type = 'issues' and import_key = '05'`));
+    const third = await runImport({ file: WORKBOOK, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
+    expect(third.perType.issues.conflicts).toBe(1);
+    expect(third.log.some((l) => l.code === "local_edit_preserved" && l.key === "05")).toBe(true);
+    const v = await owner((c) => c.query(`select next_test from app.issues where code = '05'`));
+    expect(v.rows[0].next_test).toBe("Edited in platform");
+  });
+
+  it("rejects values outside the controlled vocabularies (database-enforced)", async () => {
+    await expect(as(U.researcher, (db) => db.query(`update app.issues set readiness = 'compliant' where code = '22'`))).rejects.toThrow(/not in vocabulary "readiness"/);
+    await expect(as(U.researcher, (db) => db.query(`update app.sub_issues set evidence_quality = '{rumour}' where code = '22.01'`))).rejects.toThrow(/not in vocabulary "evidence_quality"/);
+  });
+
+  it("keeps a batch log with checksum, restricted to the importing team", async () => {
+    const b = await owner((c) => c.query(`select checksum from app.import_batches where mode = 'commit' limit 1`));
+    expect(b.rows[0].checksum).toMatch(/^[0-9a-f]{64}$/);
+    expect((await as(U.researcher, (db) => db.query(`select * from app.import_rows`))).rowCount).toBe(0);
+    expect((await as(U.admin, (db) => db.query(`select * from app.import_batches`))).rowCount).toBeGreaterThan(0); // admin demo user also holds importer
+  });
+});

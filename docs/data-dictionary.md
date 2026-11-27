@@ -1,0 +1,770 @@
+# Data dictionary
+
+Generated from the live schema (migrations 001–005). Every table in `app` except identity/staging tables has `id` = its record envelope in `app.records` (permissions, review status, provenance). `fts` generated search columns are omitted. Controlled-vocabulary columns are validated by `app.check_vocab()` triggers against `app.vocab_terms`; see `/about` in the app for labels and definitions.
+
+## `app.assessments`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| solution_id | uuid | yes |  |
+| pilot_id | uuid | yes |  |
+| dimension | text | no |  |
+| value | text | no |  |
+| previous_value | text | yes |  |
+| scope | text | yes |  |
+| rationale | text | yes |  |
+| assessor_id | uuid | yes |  |
+| approval_state | text | no | 'provisional'::text |
+| effective_date | date | no | CURRENT_DATE |
+
+## `app.audit_events`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | bigint | no | nextval('app.audit_events_id_seq'::regclass) |
+| at | timestamptz | no | now() |
+| actor_id | uuid | yes |  |
+| action | text | no |  |
+| record_type | text | yes |  |
+| record_id | uuid | yes |  |
+| details | jsonb | yes |  |
+
+## `app.challenges`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| solution_id | uuid | yes |  |
+| pilot_id | uuid | yes |  |
+| target_field | text | yes |  |
+| statement | text | no |  |
+| evidence | text | yes |  |
+| proposed_correction | text | yes |  |
+| conflict_declaration | text | yes |  |
+| response | text | yes |  |
+| disposition | text | no | 'open'::text |
+
+## `app.code_counters`
+
+| column | type | null | default |
+|---|---|---|---|
+| prefix | text | no |  |
+| next_value | integer | no |  |
+
+## `app.communities`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| name | text | no |  |
+| short_name | text | yes |  |
+| description | text | yes |  |
+| coordinators | text | yes |  |
+
+## `app.contributions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| contribution_type | text | no |  |
+| title | text | no |  |
+| narrative | text | yes |  |
+| proposed_issue_ids | ARRAY(_uuid) | no | '{}'::uuid[] |
+| help_classify | boolean | no | false |
+| source_reference | text | yes |  |
+| scope | text | yes |  |
+| limitations | text | yes |  |
+| conflict_disclosure | text | yes |  |
+| rights_assertion | text | yes |  |
+| requested_sharing | text | no | 'restricted'::text |
+| requested_attribution | text | no | 'none'::text |
+| workflow_state | text | no | 'draft'::text |
+
+## `app.documents`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| storage_key | text | no |  |
+| file_name | text | no |  |
+| sha256 | text | no |  |
+| mime_type | text | no |  |
+| size_bytes | bigint | no |  |
+| rights | text | yes |  |
+| scan_status | text | no | 'pending'::text |
+
+## `app.evidence_items`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| claim | text | no |  |
+| summary | text | yes |  |
+| locator | text | yes |  |
+| provenance | text | no | 'reported'::text |
+| evidence_quality | ARRAY(_text) | no | '{}'::text[] |
+| scope | text | yes |  |
+| products | ARRAY(_text) | no | '{}'::text[] |
+| jurisdictions | ARRAY(_text) | no | '{}'::text[] |
+| relevance | text | yes |  |
+| limitations | text | yes |  |
+| sample_uncertainty | text | yes |  |
+| independent_status | text | no | 'not_independent'::text |
+
+## `app.evidence_links`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| evidence_id | uuid | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| solution_id | uuid | yes |  |
+| pilot_id | uuid | yes |  |
+| precedent_id | uuid | yes |  |
+| stance | text | no | 'context'::text |
+| note | text | yes |  |
+
+## `app.evidence_sources`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| evidence_id | uuid | no |  |
+| source_id | uuid | no |  |
+| locator | text | yes |  |
+
+## `app.group_members`
+
+| column | type | null | default |
+|---|---|---|---|
+| group_id | uuid | no |  |
+| user_id | uuid | no |  |
+| added_by | uuid | yes |  |
+| added_at | timestamptz | no | now() |
+
+## `app.groups`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| slug | text | no |  |
+| name | text | no |  |
+| kind | text | no | 'team'::text |
+| description | text | yes |  |
+| created_at | timestamptz | no | now() |
+
+## `app.import_batches`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| file_name | text | no |  |
+| checksum | text | no |  |
+| mode | text | no |  |
+| status | text | no | 'running'::text |
+| started_at | timestamptz | no | now() |
+| finished_at | timestamptz | yes |  |
+| operator | text | yes |  |
+| summary | jsonb | yes |  |
+
+## `app.import_log`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | bigint | no | nextval('app.import_log_id_seq'::regclass) |
+| batch_id | uuid | no |  |
+| severity | text | no |  |
+| sheet | text | yes |  |
+| row_number | integer | yes |  |
+| record_key | text | yes |  |
+| code | text | no |  |
+| message | text | no |  |
+
+## `app.import_rows`
+
+| column | type | null | default |
+|---|---|---|---|
+| batch_id | uuid | no |  |
+| sheet | text | no |  |
+| row_number | integer | no |  |
+| raw | jsonb | no |  |
+| outcome | text | no |  |
+
+## `app.investigation_actions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| question | text | no |  |
+| proposed_test | text | yes |  |
+| assigned_user_id | uuid | yes |  |
+| assigned_community_id | uuid | yes |  |
+| evidence_holder | text | yes |  |
+| priority | text | no | 'medium'::text |
+| status | text | no | 'open'::text |
+| due_date | date | yes |  |
+| outcome | text | yes |  |
+
+## `app.invitations`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| token_hash | text | no |  |
+| user_id | uuid | no |  |
+| created_by | uuid | yes |  |
+| created_at | timestamptz | no | now() |
+| expires_at | timestamptz | no |  |
+| accepted_at | timestamptz | yes |  |
+
+## `app.issue_communities`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| issue_id | uuid | no |  |
+| community_id | uuid | no |  |
+| role | text | no | 'contributing'::text |
+
+## `app.issue_links`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| from_issue_id | uuid | no |  |
+| to_issue_id | uuid | no |  |
+| relationship | text | no |  |
+| rationale | text | yes |  |
+
+## `app.issue_sources`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| issue_id | uuid | no |  |
+| source_id | uuid | no |  |
+| locator | text | yes |  |
+| context | text | yes |  |
+
+## `app.issues`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| title | text | no |  |
+| definition | text | yes |  |
+| why_it_matters | text | yes |  |
+| lead_community_id | uuid | no |  |
+| impact | smallint | yes |  |
+| effort | smallint | yes |  |
+| readiness | text | no | 'not_assessed'::text |
+| readiness_approval | text | no | 'provisional'::text |
+| evidence_state | text | yes |  |
+| evidence_narrative | text | yes |  |
+| unproven | text | yes |  |
+| next_test | text | yes |  |
+| assessment_scope | text | yes |  |
+| products | ARRAY(_text) | no | '{}'::text[] |
+| jurisdictions | ARRAY(_text) | no | '{}'::text[] |
+| assessment_status | text | yes |  |
+| investigation_priority | text | yes |  |
+
+## `app.organisation_aliases`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| organisation_id | uuid | no |  |
+| alias | text | no |  |
+| approved_by | text | yes |  |
+
+## `app.organisation_communities`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| organisation_id | uuid | no |  |
+| community_id | uuid | no |  |
+
+## `app.organisation_issues`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| organisation_id | uuid | no |  |
+| issue_id | uuid | no |  |
+
+## `app.organisations`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| name | text | no |  |
+| entity_kind | text | no | 'unreviewed'::text |
+| category | text | yes |  |
+| geography | text | yes |  |
+| website | text | yes |  |
+| engagement_status | text | yes |  |
+| potential_contribution | text | yes |  |
+| communities_raw | text | yes |  |
+| issue_ids_raw | text | yes |  |
+| public_attribution_permission | boolean | no | false |
+
+## `app.pilot_issues`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| pilot_id | uuid | no |  |
+| issue_id | uuid | no |  |
+
+## `app.pilot_solutions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| pilot_id | uuid | no |  |
+| solution_id | uuid | no |  |
+
+## `app.pilots`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| title | text | no |  |
+| objective | text | yes |  |
+| products | ARRAY(_text) | no | '{}'::text[] |
+| chain_configuration | text | yes |  |
+| geography | text | yes |  |
+| scope | text | yes |  |
+| period_text | text | yes |  |
+| design | text | yes |  |
+| data_completeness | text | yes |  |
+| success_criteria | text | yes |  |
+| results | text | yes |  |
+| results_status | text | no | 'not_reported'::text |
+| uncertainties | text | yes |  |
+| assurance | text | yes |  |
+| authority_involvement | text | yes |  |
+| acceptance_scope | text | yes |  |
+| replication_limits | text | yes |  |
+| maturity | text | no | 'not_assessed'::text |
+| evidence_quality | ARRAY(_text) | no | '{}'::text[] |
+| regulatory_status | text | no | 'not_assessed'::text |
+| environmental_effect | text | no | 'unknown'::text |
+| publication_permission | text | no | 'not_granted'::text |
+
+## `app.precedent_issue_links`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| precedent_id | uuid | no |  |
+| issue_id | uuid | no |  |
+| rationale | text | yes |  |
+
+## `app.precedent_sources`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| precedent_id | uuid | no |  |
+| source_id | uuid | no |  |
+| locator | text | yes |  |
+
+## `app.publication_approvals`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| request_id | uuid | no |  |
+| approver_id | uuid | no |  |
+| statement | text | no |  |
+
+## `app.publication_requests`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| kind | text | no |  |
+| title | text | no |  |
+| summary | text | yes |  |
+| payload | jsonb | no |  |
+| source_record_ids | ARRAY(_uuid) | no |  |
+| redaction_notes | text | yes |  |
+| status | text | no | 'proposed'::text |
+| release_id | uuid | yes |  |
+
+## `app.record_permissions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| record_id | uuid | no |  |
+| user_id | uuid | yes |  |
+| group_id | uuid | yes |  |
+| level | smallint | no |  |
+| granted_by | uuid | yes |  |
+| granted_at | timestamptz | no | now() |
+| expires_at | timestamptz | yes |  |
+
+## `app.records`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| record_type | text | no |  |
+| owner_user_id | uuid | no |  |
+| access_level | text | no | 'internal'::text |
+| review_status | text | no | 'draft'::text |
+| publication_state | text | no | 'not_proposed'::text |
+| attribution_permission | text | no | 'not_granted'::text |
+| derived_publication_permission | text | no | 'not_granted'::text |
+| contains_personal_data | boolean | no | false |
+| archived | boolean | no | false |
+| import_key | text | yes |  |
+| import_batch_id | uuid | yes |  |
+| source_sheet | text | yes |  |
+| source_row | integer | yes |  |
+| source_values | jsonb | yes |  |
+| import_hash | text | yes |  |
+| locally_modified | boolean | no | false |
+| created_at | timestamptz | no | now() |
+| created_by | uuid | yes |  |
+| updated_at | timestamptz | no | now() |
+| updated_by | uuid | yes |  |
+
+## `app.regulatory_decisions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| pilot_id | uuid | yes |  |
+| solution_id | uuid | yes |  |
+| decision_kind | text | no | 'stakeholder_expectation'::text |
+| authority | text | yes |  |
+| jurisdiction | text | yes |  |
+| decision_date | date | yes |  |
+| scope_conditions | text | yes |  |
+| document_source_id | uuid | yes |  |
+| validity | text | yes |  |
+| recognition_status | text | no | 'not_assessed'::text |
+
+## `app.regulatory_precedents`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| jurisdiction | text | no |  |
+| instrument | text | yes |  |
+| provision | text | yes |  |
+| record_kind | text | no | 'research_lead'::text |
+| instrument_status | text | no | 'not_verified'::text |
+| effective_date | date | yes |  |
+| applicability_date | date | yes |  |
+| dates_note | text | yes |  |
+| mechanism | text | yes |  |
+| implementation_results | text | yes |  |
+| enforcement | text | yes |  |
+| transferability | text | yes |  |
+| limits | text | yes |  |
+| provenance_note | text | yes |  |
+
+## `app.regulatory_requirements`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| instrument | text | no |  |
+| provision | text | no |  |
+| description | text | yes |  |
+| products | ARRAY(_text) | no | '{}'::text[] |
+| affected_actor | text | yes |  |
+| jurisdiction | text | no | 'EU'::text |
+| applicability_date | date | yes |  |
+| dates_note | text | yes |  |
+| instrument_status | text | no | 'not_verified'::text |
+| source_id | uuid | yes |  |
+| legal_review_status | text | no | 'unreviewed'::text |
+
+## `app.report_snapshots`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| template | text | no |  |
+| title | text | no |  |
+| audience | text | no |  |
+| parameters | jsonb | no | '{}'::jsonb |
+| content | jsonb | no |  |
+| included_record_ids | ARRAY(_uuid) | no | '{}'::uuid[] |
+
+## `app.requirement_issue_links`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| requirement_id | uuid | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| coverage_status | text | no | 'unreviewed'::text |
+| rationale | text | yes |  |
+
+## `app.revisions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | bigint | no | nextval('app.revisions_id_seq'::regclass) |
+| record_id | uuid | no |  |
+| table_name | text | no |  |
+| at | timestamptz | no | now() |
+| actor_id | uuid | yes |  |
+| old_row | jsonb | yes |  |
+| new_row | jsonb | yes |  |
+
+## `app.role_grants`
+
+| column | type | null | default |
+|---|---|---|---|
+| user_id | uuid | no |  |
+| role | text | no |  |
+| granted_by | uuid | yes |  |
+| granted_at | timestamptz | no | now() |
+
+## `app.sessions`
+
+| column | type | null | default |
+|---|---|---|---|
+| token_hash | text | no |  |
+| user_id | uuid | no |  |
+| created_at | timestamptz | no | now() |
+| expires_at | timestamptz | no |  |
+| last_seen_at | timestamptz | no | now() |
+
+## `app.solution_issue_links`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| solution_id | uuid | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| coverage | text | no | 'not_assessed'::text |
+| mechanism | text | yes |  |
+| assumptions | text | yes |  |
+| limitations | text | yes |  |
+
+## `app.solution_organisations`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| solution_id | uuid | no |  |
+| organisation_id | uuid | no |  |
+| role | text | no | 'provider'::text |
+| match_basis | text | no | 'curator'::text |
+
+## `app.solution_sources`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| solution_id | uuid | no |  |
+| source_id | uuid | no |  |
+| locator | text | yes |  |
+
+## `app.solutions`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| title | text | no |  |
+| provider_text | text | yes |  |
+| description | text | yes |  |
+| solution_type | text | yes |  |
+| is_research_lead | boolean | no | false |
+| applicability | text | yes |  |
+| products | ARRAY(_text) | no | '{}'::text[] |
+| geography | text | yes |  |
+| maturity | text | no | 'not_assessed'::text |
+| evidence_quality | ARRAY(_text) | no | '{}'::text[] |
+| regulatory_status | text | no | 'not_assessed'::text |
+| environmental_effect | text | no | 'unknown'::text |
+| environmental_notes | text | yes |  |
+| cost_performance | text | yes |  |
+| data_assurance_requirements | text | yes |  |
+| limitations | text | yes |  |
+| gap_next_step | text | yes |  |
+
+## `app.sources`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| title | text | no |  |
+| authors_publisher | text | yes |  |
+| source_type | text | yes |  |
+| edition_text | text | yes |  |
+| publication_date | date | yes |  |
+| publication_date_precision | text | no | 'unknown'::text |
+| uri | text | yes |  |
+| reference_note | text | yes |  |
+| document_identifier | text | yes |  |
+| is_public_source | boolean | no | false |
+| redistribution_rights | text | no | 'not_assessed'::text |
+| limitations | text | yes |  |
+| review_state | text | no | 'to_confirm'::text |
+| link_status | text | no | 'unchecked'::text |
+
+## `app.stakeholder_assignment_organisations`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| assignment_id | uuid | no |  |
+| organisation_id | uuid | no |  |
+| match_basis | text | no |  |
+| matched_text | text | no |  |
+
+## `app.stakeholder_assignments`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| issue_id | uuid | yes |  |
+| sub_issue_id | uuid | yes |  |
+| role | text | no |  |
+| candidate_text | text | no |  |
+| engagement_status | text | yes |  |
+| contribution | text | yes |  |
+| source_note | text | yes |  |
+
+## `app.stakeholder_intelligence`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| observed_on | date | yes |  |
+| observation | text | no |  |
+| attribution_restrictions | text | no |  |
+| issue_ids | ARRAY(_uuid) | no | '{}'::uuid[] |
+| confidence | text | yes |  |
+| follow_up | text | yes |  |
+
+## `app.sub_issue_sources`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| sub_issue_id | uuid | no |  |
+| source_id | uuid | no |  |
+| locator | text | yes |  |
+| context | text | yes |  |
+
+## `app.sub_issues`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| code | text | no |  |
+| parent_issue_id | uuid | no |  |
+| lead_community_id | uuid | yes |  |
+| title | text | no |  |
+| success_criterion | text | yes |  |
+| readiness | text | no | 'not_assessed'::text |
+| maturity | text | no | 'not_assessed'::text |
+| evidence_quality | ARRAY(_text) | no | '{}'::text[] |
+| regulatory_status | text | no | 'not_assessed'::text |
+| potential_contributors | text | yes |  |
+| assessment_basis | text | yes |  |
+| assessment_status | text | yes |  |
+| proposed_next_action | text | yes |  |
+
+## `app.user_credentials`
+
+| column | type | null | default |
+|---|---|---|---|
+| user_id | uuid | no |  |
+| password_hash | text | no |  |
+| updated_at | timestamptz | no | now() |
+
+## `app.users`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| email | text | no |  |
+| display_name | text | no |  |
+| affiliation | text | yes |  |
+| status | text | no | 'invited'::text |
+| mfa_enabled | boolean | no | false |
+| created_at | timestamptz | no | now() |
+
+## `app.vocab_mappings`
+
+| column | type | null | default |
+|---|---|---|---|
+| vocab | text | no |  |
+| raw_value | text | no |  |
+| code | text | no |  |
+| note | text | yes |  |
+
+## `app.vocab_terms`
+
+| column | type | null | default |
+|---|---|---|---|
+| vocab | text | no |  |
+| code | text | no |  |
+| label | text | no |  |
+| definition | text | yes |  |
+| sort_order | integer | no | 0 |
+| active | boolean | no | true |
+
+## `pub.release_items`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| release_id | uuid | no |  |
+| item_type | text | no |  |
+| item_code | text | no |  |
+| title | text | no |  |
+| body | jsonb | no | '{}'::jsonb |
+| sort_order | integer | no | 0 |
+
+## `pub.releases`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no | gen_random_uuid() |
+| release_code | text | no |  |
+| kind | text | no |  |
+| title | text | no |  |
+| summary | text | yes |  |
+| as_of | date | no |  |
+| published_at | timestamptz | no | now() |
+| status | text | no | 'published'::text |
+| withdrawn_at | timestamptz | yes |  |

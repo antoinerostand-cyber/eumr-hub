@@ -1,0 +1,102 @@
+# EUMR Implementation Knowledge Hub — private Phase A prototype
+
+Issue-driven research and knowledge-sharing workspace for EU Methane Regulation (EU) 2024/1787
+implementation, built from `RP_EUMR_Implementation_Register.xlsx` and the companion methodology.
+**Private, invitation-only, local.** Nothing is deployed, published, e-mailed or sent to an AI service.
+
+*Open conclusions, controlled evidence, collaborative investigation.*
+
+## What it does (Phase A)
+
+- Imports the actual workbook (22 issues, 69 sub-issues, 110 role mappings, 22 organisations/groups,
+  9 solutions/leads, 41 sources) with an idempotent, dry-run-first importer and a review log.
+- PostgreSQL is the source of record; **deny-by-default row-level security** on every content table,
+  link, count, search and export. Admin roles never confer content access.
+- Explorers: dashboard, issues (filter/sort/compare/export, impact–effort view), sub-issues,
+  communities, solutions (compare, issue × solution coverage matrix), organisations and role map,
+  regulatory benchmark and legal crosswalk, evidence (sources and evidence items), pilots
+  (compare, printable template), investigation actions, review queue, full-text search.
+- Authorised CRUD with versioned history, readiness changes requiring rationale, challenges that never
+  overwrite assessments, per-record sharing (named users/groups, read/edit/manage) and disclosure flags.
+- Print-ready issue brief, executive report and organisation/meeting brief; restricted dated snapshots;
+  CSV/XLSX exports with formula-injection protection and leading zeros preserved.
+- Publication workflow (two distinct publisher approvals, derived-publication permission, sanitised copy
+  into a separate `pub` schema read by a separate DB role). Public pages **disabled by default**.
+
+## Requirements
+
+Node.js 22, PostgreSQL 16 (local install or `docker compose up -d db`). No paid service or account.
+
+## Setup (fresh machine)
+
+```bash
+npm ci
+```
+
+```bash
+cp .env.example .env    # then set DATABASE_ADMIN_URL to a local superuser connection
+```
+
+```bash
+npm run db:setup        # creates roles eumr_owner / eumr_app / eumr_public and database eumr
+```
+
+```bash
+npm run db:migrate
+```
+
+Place the workbook at `data/RP_EUMR_Implementation_Register.xlsx` (git-ignored), then:
+
+```bash
+npm run import                 # dry-run: counts, differences and review log; nothing written
+```
+
+```bash
+npm run import -- --commit     # explicit commit; refuses if any error is found
+```
+
+```bash
+npm run users:demo             # LOCAL demo accounts (synthetic, example.org), password: local-demo-password
+```
+
+```bash
+npm run build && npm start     # http://localhost:3000
+```
+
+Demo identities: `researcher@`, `coordinator@`, `reviewer@`, `publisher@`, `publisher2@`,
+`contributor.a@`, `contributor.b@`, `colleague.a@`, `admin@` (all `@example.org`). Seed records are
+shared with the *Core research team* group (edit) and *Taxonomy coordinators* (manage); contributors
+and the admin are deliberately **not** members and therefore see no seed content.
+
+Real users: as `admin@example.org`, open **Admin → Invite a user**; the one-time invitation link is
+shown on screen (no e-mail is sent). Add the user to groups to give content access.
+
+## Tests
+
+```bash
+npm run lint && npm run typecheck
+```
+
+```bash
+npm test               # unit + integration: rebuilds an isolated eumr_test DB from the workbook
+```
+
+```bash
+npm run build && npm run test:e2e   # Playwright against eumr_test on port 3100
+```
+
+If Playwright cannot find its browser, set `PW_CHROMIUM=/path/to/chromium`.
+Latest results: see `docs/handover.md`.
+
+## Documentation
+
+| File | Content |
+|---|---|
+| `docs/handover.md` | Implementation summary (P0/P1/P2), test results, walkthrough, limitations, next steps |
+| `docs/architecture.md` | Architecture, schema diagram, request flow, module layout |
+| `docs/data-dictionary.md` | Every table and column (generated from the schema) |
+| `docs/permissions.md` | Confidentiality model, threat model, permission test matrix |
+| `docs/import.md` | Import procedure, mappings, seed-import report summary |
+| `docs/operations.md` | Backup/restore, environments, revocation, launch checklist |
+| `docs/decisions.md` | Decision log |
+| `deploy/` | Deployment configuration example (not deployed) |

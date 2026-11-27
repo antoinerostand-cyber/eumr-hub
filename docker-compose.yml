@@ -1,0 +1,10 @@
+# Local development database only (alternative to a system PostgreSQL). Not a deployment.
+services:
+  db:
+    image: postgres:16.4
+    environment:
+      POSTGRES_PASSWORD: postgres-local
+    ports: ["5432:5432"]
+    volumes: ["eumr-pg:/var/lib/postgresql/data"]
+volumes:
+  eumr-pg: {}

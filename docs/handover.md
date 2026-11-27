@@ -1,0 +1,82 @@
+# Handover — Phase A (private working prototype)
+
+Status at 2026-11-27. Local only: nothing deployed, no external or paid service, no AI, no e-mail.
+
+## Built (P0 / Phase A)
+
+| Requirement (brief §13 Phase A, §14) | Status |
+|---|---|
+| Import actual workbook, validate counts/relationships, provenance, dry-run + explicit commit, idempotent, review log, checksum | Done — `docs/import.md` |
+| Migrations, relational model (40 domain tables), controlled vocabularies with raw-value mappings | Done — `db/migrations`, `docs/data-dictionary.md` |
+| Private login (invitation links, scrypt, DB sessions, throttle), record permissions with RLS | Done — MFA not yet |
+| Dashboard computed from authorised data, drill-down links, status semantics | Done |
+| Explorers: issues (+sub-issues, compare, impact–effort), communities, solutions (+compare, coverage matrix), organisations (+role map), regulations (+crosswalk), evidence (sources, items), pilots (+compare, template), actions, review, search | Done |
+| CRUD for authorised researchers; link evidence/solutions/sources/pilots/precedents to issues and sub-issues; scope, gaps, next tests | Done (generic allow-listed forms; unlink audited) |
+| Review status and disclosure permissions on every record; sharing page; history with diffs | Done |
+| Challenges recorded without overwriting assessments; readiness changes need rationale → history | Done |
+| Print-ready issue brief, executive report, meeting brief; restricted snapshots; CSV/XLSX exports | Done (PDF via browser print) |
+| Public release model (two approvals, permission check, sanitised copy, withdrawal), disabled by default | Done (taxonomy releases only) |
+| Backup/restore scripts, verified round trip | Done |
+| Tests: unit, integration (import + permission matrix), e2e | Done — results below |
+
+## Test results (last run)
+
+```
+npm run lint        → no problems
+npm run typecheck   → no errors
+npm test            → 3 files, 63 tests passed (unit 18, import 8, permission matrix 37)
+npm run build       → compiled successfully
+npm run test:e2e    → 10 passed (Playwright, Chromium)
+npm audit --omit=dev → 0 vulnerabilities
+```
+
+E2E scenarios map to the brief's acceptance tests: anonymous blocked and public disabled (§14.7);
+dashboard distribution 2/18/1/1/0 from data (§14.2); #03 workflow — view sub-issues, sources, solutions,
+pilots, five roles; one evidence record linked to #03 and #19 without duplication; persists after
+re-login; challenge queued without changing readiness; readiness change requires rationale (§14.3);
+SOL-001 vs SOL-009 comparison with unknown-producer limitation and no regulatory decision; pilot not shown
+as accepted or as proof of reductions (§14.4); Alberta/#12 research-lead filter, crosswalk entry
+unreviewed (§14.5); reports and exports with IDs, filters, leading zeros, no-store (§14.6); unrelated
+contributor sees no records/titles/counts and gets 404 by URL (§14.7); admin manages invitations but
+cannot read content; invitation acceptance; security headers; mobile width and labelled controls (§14.9).
+
+## Demonstration walkthrough
+
+1. `npm run build && npm start`, sign in as `coordinator@example.org` / `local-demo-password`.
+2. Dashboard (`docs/screenshots/01-dashboard.png`) → click a readiness cell to drill down.
+3. Issues → filter *Commercial & Supply Chain*, expand sub-issues, export XLSX (`02-issues.png`).
+4. Issue #03 (`03-issue-03.png`): record controls, sources, solutions with coverage, five roles, challenge form.
+5. *Contribute evidence* → tick #03 and #19 → one record appears on both issues.
+6. Solutions → compare SOL-001 and SOL-009 (`04-compare-trace-book.png`); coverage matrix (`05-coverage-matrix.png`).
+7. Pilots → PIL-001 (`06-pilot.png`); Regulations (`07-regulations.png`); crosswalk → add a provision.
+8. Reports → issue brief #03 (`08-issue-brief.png`) → save snapshot; print to PDF.
+9. Any record → *Sharing & disclosure* (`09-sharing.png`) → grant/revoke named users or groups.
+10. Sign in as `contributor.b@example.org` → no seed content visible; as `admin@example.org` → admin only.
+
+## Known limitations (honest list)
+
+- No MFA, password reset or e-mail; login throttle is in-memory (single instance).
+- File uploads not implemented (`documents` table and RLS exist; no upload UI, scanning or storage).
+- Lists are not paginated (fine for current volumes; add keyset pagination before thousands of rows per view).
+- Contributor submission workflow (`/contribute`, `/my-contributions`), triage assignment, conflict-rule
+  enforcement and notifications are Phase B (table `contributions` exists, no UI).
+- Regulatory decisions: table and constraint ("accepted" requires written decision, authority, date,
+  document) exist; no dedicated form yet.
+- Vocabulary editing UI not built (coordinators can edit via SQL; RLS allows coordinator writes).
+- Organisation alias approval UI not built; curators can link candidates manually (`assignment_org` link kind exists, not yet exposed on pages).
+- Publication supports taxonomy releases only; no public search; public pages unstyled beyond basics.
+- DOCX/server-side PDF exports not implemented (browser print only).
+- Accessibility: semantic tables, labels, focus styles and contrast-aware palette; no full WCAG 2.2 AA audit performed.
+- Admin can add themselves to a content group (audited) — needs two-person control before external use.
+
+## Next steps for Phase B (gate: sponsor approval)
+
+1. MFA (TOTP/WebAuthn), password reset, shared rate limiting.
+2. Contributor workspace: submission form with disclosure preview, drafts, my-contributions, reviewer feedback.
+3. Triage/assignment queues by community; conflict declarations enforced (no self-review of provider claims).
+4. Structured regulatory decisions form; pilot assessment form based on the template.
+5. Alias approval and group-splitting UI for the 32 ambiguous role names; vocabulary editor.
+6. Uploads with allow-list, malware scanning, private storage and short-lived URLs.
+7. Publication of approved case studies and general findings; public search over releases only.
+8. Pagination, DOCX/PDF export, notification system (non-leaking subjects).
+9. Independent security review; legal/governance launch checklist in `docs/operations.md`.

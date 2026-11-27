@@ -1,0 +1,94 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
+import { withUser, type Db } from "@/lib/db";
+import { toCsv, toXlsx } from "@/lib/csv";
+import { listActions, listEvidence, listIssues, listOrganisations, listPrecedents, listSolutions, listSources, subIssuesFor } from "@/lib/queries";
+import { label, labels, loadVocab, type VocabMap } from "@/lib/vocab";
+
+type Out = { headers: string[]; rows: unknown[][] };
+type Builder = (db: Db, f: Record<string, string>, v: VocabMap) => Promise<Out>;
+
+const VIEWS: Record<string, Builder> = {
+  issues: async (db, f, v) => {
+    const rows = await listIssues(db, f);
+    return {
+      headers: ["Issue ID", "Title", "Lead community", "Readiness", "Readiness approval", "Impact 1–4", "Effort 1–4", "Evidence state", "What remains unproven", "Next test", "Assessment scope", "Investigation priority", "Sub-issues", "Solutions", "Sources", "Evidence items"],
+      rows: rows.map((i) => [i.code, i.title, i.community, label(v, "readiness", i.readiness), i.readiness_approval, i.impact, i.effort, i.evidence_state, i.unproven, i.next_test, i.assessment_scope, i.investigation_priority, i.sub_count, i.solution_count, i.source_count, i.evidence_count]),
+    };
+  },
+  "sub-issues": async (db, f, v) => {
+    const issues = await listIssues(db, f);
+    const subs = await subIssuesFor(db, issues.map((i) => i.id));
+    return {
+      headers: ["Sub-issue ID", "Parent ID", "Sub-issue", "Validation test / success criterion", "Readiness", "Solution maturity", "Evidence quality", "Regulatory status", "Potential contributors", "Assessment basis / limits"],
+      rows: subs.map((s) => [s.code, s.parent_code, s.title, s.success_criterion, label(v, "readiness", s.readiness), label(v, "maturity", s.maturity), labels(v, "evidence_quality", s.evidence_quality), label(v, "regulatory_status", s.regulatory_status), s.potential_contributors, s.assessment_basis]),
+    };
+  },
+  solutions: async (db, f, v) => {
+    const rows = await listSolutions(db, f);
+    return {
+      headers: ["Solution ID", "Title", "Organisation / jurisdiction", "Type", "Research lead", "Maturity", "Evidence quality", "Regulatory status", "Environmental effect", "Issue IDs", "Source IDs", "Gap / next step"],
+      rows: rows.map((s) => [s.code, s.title, s.provider_text, label(v, "solution_type", s.solution_type), s.is_research_lead ? "yes" : "no", label(v, "maturity", s.maturity), labels(v, "evidence_quality", s.evidence_quality), label(v, "regulatory_status", s.regulatory_status), label(v, "environmental_effect", s.environmental_effect), s.issue_codes, s.source_codes, s.gap_next_step]),
+    };
+  },
+  sources: async (db, f, v) => {
+    const rows = await listSources(db, f);
+    return {
+      headers: ["Source ID", "Publication date / edition", "Evidence type", "Title", "URL / reference", "Public source", "Scope and limitations", "Review status", "Cited by issues"],
+      rows: rows.map((s) => [s.code, s.edition_text, s.source_type, s.title, s.uri ?? s.reference_note, s.is_public_source ? "yes" : "no", s.limitations, label(v, "source_review", s.review_state), s.issue_codes]),
+    };
+  },
+  evidence: async (db, f, v) => {
+    const rows = await listEvidence(db, f);
+    return { headers: ["Evidence ID", "Claim", "Provenance", "Evidence type", "Locator", "Limitations", "Source IDs", "Issue IDs", "Access"], rows: rows.map((e) => [e.code, e.claim, e.provenance, labels(v, "evidence_quality", e.evidence_quality), e.locator, e.limitations, e.source_codes, e.issue_codes, e.access_level]) };
+  },
+  organisations: async (db, f) => {
+    const rows = await listOrganisations(db, f);
+    return { headers: ["ID", "Organisation / group", "Entity kind", "Category", "Communities", "Issue IDs (workbook)", "Engagement status (private)", "Personal data"], rows: rows.map((o) => [o.code, o.name, o.entity_kind, o.category, o.communities, o.issue_ids_raw, o.engagement_status, o.contains_personal_data ? "yes" : "no"]) };
+  },
+  roles: async (db, f, v) => {
+    const rows = (await db.query(`select i.code as issue_code, a.role, a.candidate_text, a.engagement_status, a.contribution from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id
+      where ($1 = '' or a.role = $1) and ($2 = '' or i.code = $2) order by i.code, a.role`, [f.role ?? "", f.issue ?? ""])).rows;
+    return { headers: ["Issue ID", "Stakeholder role", "Candidate organisations / groups", "Engagement status", "Contribution / question"], rows: rows.map((r) => [r.issue_code, label(v, "stakeholder_role", r.role), r.candidate_text, r.engagement_status, r.contribution]) };
+  },
+  regulations: async (db, f, v) => {
+    const rows = await listPrecedents(db, f);
+    return { headers: ["ID", "Jurisdiction", "Record kind", "Instrument", "Provision", "Instrument status", "Transferability", "Issue IDs"], rows: rows.map((p) => [p.code, p.jurisdiction, p.record_kind, p.instrument, p.provision, label(v, "instrument_status", p.instrument_status), p.transferability, p.issue_codes]) };
+  },
+  actions: async (db, f) => {
+    const rows = await listActions(db, f);
+    return { headers: ["Action ID", "Issue ID", "Question", "Proposed test", "Evidence holder", "Priority", "Status", "Due date", "Outcome"], rows: rows.map((a) => [a.code, a.issue_code, a.question, a.proposed_test, a.evidence_holder, a.priority, a.status, a.due_date ? new Date(a.due_date).toISOString().slice(0, 10) : "", a.outcome]) };
+  },
+};
+
+export async function GET(req: NextRequest, { params }: { params: Promise<{ view: string }> }) {
+  const user = await getCurrentUser();
+  if (!user) return new NextResponse("Unauthorised", { status: 401 });
+  const { view } = await params;
+  const builder = VIEWS[view];
+  if (!builder) return new NextResponse("Not found", { status: 404 });
+  const sp = req.nextUrl.searchParams;
+  const format = sp.get("format") === "xlsx" ? "xlsx" : "csv";
+  const f: Record<string, string> = {};
+  for (const [k, val] of sp.entries()) if (k !== "format" && val) f[k] = val.slice(0, 200);
+  const out = await withUser(user.id, async (db) => {
+    const v = await loadVocab(db);
+    const o = await builder(db, f, v);
+    await db.query("select app.log_event('export', $1, null, jsonb_build_object('rows', $2::int, 'format', $3::text))", [view, o.rows.length, format]);
+    return o;
+  });
+  const stamp = new Date().toISOString();
+  const preamble = [
+    `EUMR Implementation Knowledge Hub – ${view} export (CONFIDENTIAL – authorised internal use only)`,
+    `Generated ${stamp} for ${user.displayName}. Contains only records this user is authorised to read.`,
+    `Filters: ${Object.entries(f).map(([k, val]) => `${k}=${val}`).join("; ") || "none"}`,
+    "Provisional working assessment; not a legal compliance determination.",
+  ];
+  const name = `eumr-${view}-${stamp.slice(0, 10)}.${format}`;
+  const common = { "Content-Disposition": `attachment; filename="${name}"`, "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
+  if (format === "xlsx") {
+    const buf = await toXlsx(view, out.headers, out.rows, preamble);
+    return new NextResponse(new Uint8Array(buf), { headers: { ...common, "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
+  }
+  return new NextResponse(toCsv(out.headers, out.rows, preamble), { headers: { ...common, "Content-Type": "text/csv; charset=utf-8" } });
+}

@@ -1,0 +1,27 @@
+# Decision log
+
+| # | Decision | Alternatives | Consequences | Status |
+|---|---|---|---|---|
+| D1 | Next.js 15 + TypeScript, single app, server components and server actions; plain CSS | Supabase stack, separate API | No SaaS dependency; local-first; one deployable | Adopted |
+| D2 | Self-hosted PostgreSQL 16 with **RLS as the primary authorisation layer**, three DB roles | App-only checks; Supabase RLS | Authorisation survives application bugs; every query must run in `withUser()` | Adopted |
+| D3 | Record-envelope table (`app.records`) for all content and link rows | Per-table permission columns | Uniform policies, audit, provenance; one extra row per record | Adopted |
+| D4 | Local authentication (invitation links, scrypt, opaque DB sessions) | Supabase Auth, OIDC | No external identity provider; MFA still to add | Adopted (Phase A) |
+| D5 | Own SpreadsheetML reader instead of ExcelJS for import | ExcelJS (cannot read the file), SheetJS (not on npm registry), Python | Small reader with unit tests; ExcelJS still used to write exports | Adopted |
+| D6 | Workbook is the source of record; methodology used only for explicit statements (interfaces, pilot description) | Merge brief/methodology lists (e.g. add Canada) | Discrepancies logged, not silently fixed | Adopted |
+| D7 | Vocabulary validation by triggers referencing editable `vocab_terms` | Postgres enums; CHECK constraints | Labels/definitions editable; backups restorable (CHECK version broke restore) | Adopted (migration 005) |
+| D8 | Imported solution↔issue tags stored with coverage `not_assessed` | Assume "direct" | No inherited coverage claims | Adopted |
+| D9 | Research leads (SOL-008) materialised as `regulatory_precedents` with `record_kind = research_lead`, `not_verified` | Keep only as solution | Filterable by jurisdiction; never shown as documented precedents | Adopted |
+| D10 | Public read model = copied, allow-listed snapshot in schema `pub` with separate role; disabled by default | Public views over private tables | No anonymous query against private tables | Adopted |
+| D11 | Two distinct publisher approvals + derived-publication permission on every source record | Single editor | Proposed safeguard from the brief; sponsors to confirm | Proposed |
+| D12 | Readiness changes require a rationale and create an assessment history entry | Free edits | Parent readiness stays an explicit judgement | Adopted |
+| D13 | Reports rendered as print-ready HTML (browser print-to-PDF); snapshots stored as JSON | Server PDF/DOCX now | DOCX/PDF generation deferred to next iteration | Adopted (Phase A) |
+| D14 | No AI, no external calls, no e-mail; invitation links shown to the admin | E-mail provider | Nothing leaves the machine | Adopted |
+
+## Open institutional decisions (brief §15) — defaults applied: private, provisional, no publication
+
+- Sponsor, legal owner, platform name and branding; EDF-facilitated vs jointly governed.
+- Data controller/processor, hosting (EU region proposed), retention, contributor terms, reuse licence, IP, costs.
+- Initial users, community coordinators, review and publication authorities, conflict rules.
+- Whether/when findings become public; release cadence and granularity.
+- Legal crosswalk validation authority; impact/effort scale definitions; which claims need independent evidence.
+- AI provider (if any); integration with existing institutional tools; required export formats.
