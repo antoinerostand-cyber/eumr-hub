@@ -60,7 +60,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
         <div className="confidential">CONFIDENTIAL – for discussion. Provisional working assessment; not a legal compliance determination, regulatory approval or proof of emission reductions.</div>
         <h3>What the data says</h3>
         <ol className="key-messages">
-          {CHARTS.filter((c) => include.has(c.id)).map((c) => <li key={c.id}><strong>{c.title}.</strong> {story[c.key]}</li>)}
+          {CHARTS.filter((c) => include.has(c.id)).map((c) => <li key={c.id}><strong>{c.title}{/[?.]$/.test(c.title) ? "" : "."}</strong> {story[c.key]}</li>)}
         </ol>
         <p className="small muted">Each statement is computed from the register at the date above; see the following pages for the underlying charts.</p>
       </header>
