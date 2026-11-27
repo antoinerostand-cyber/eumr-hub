@@ -5,11 +5,16 @@ import { chartData } from "@/lib/charts";
 import { loadVocab } from "@/lib/vocab";
 import { ReadinessMap, storyLines, SubIssueReadiness } from "@/components/charts";
 import { PrintButton } from "@/components/PrintButton";
+import { actorRows } from "@/lib/actors";
+import { actorStories, Bottlenecks, FamilyReadiness, RoleMatrix } from "@/components/actors";
 import { fmtDate, type SP } from "@/components/ui";
 
 const CHARTS = [
   { id: "1", title: "Readiness map: where do solutions stand?", key: "map" },
   { id: "2", title: "Sub-question readiness by lead community", key: "sub" },
+  { id: "3", title: "Actors: who plays which role?", key: "actRoles" },
+  { id: "4", title: "Actors: how advanced are the questions each family is involved in?", key: "actReady" },
+  { id: "5", title: "Actors: who holds the key to the blocked questions?", key: "actBlock" },
 ] as const;
 
 export default async function ChartsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -18,11 +23,15 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const chosen = ([] as string[]).concat(sp.c ?? []);
   const include = new Set(chosen.length ? chosen : CHARTS.map((c) => c.id));
   const subtitle = typeof sp.subtitle === "string" ? sp.subtitle.slice(0, 200) : "";
-  const { d, v } = await withUser(user.id, async (db) => ({ d: await chartData(db), v: await loadVocab(db) }));
-  const story = storyLines(d);
+  const { d, v, rows } = await withUser(user.id, async (db) => ({ d: await chartData(db), v: await loadVocab(db), rows: await actorRows(db) }));
+  const as = actorStories(d, rows);
+  const story: Record<string, string> = { ...storyLines(d), actRoles: as.matrix, actReady: as.readiness, actBlock: as.bottleneck };
   const body: Record<string, React.ReactNode> = {
     "1": <ReadinessMap d={d} v={v} />,
     "2": <SubIssueReadiness d={d} v={v} />,
+    "3": <RoleMatrix rows={rows} />,
+    "4": <FamilyReadiness d={d} v={v} rows={rows} />,
+    "5": <Bottlenecks d={d} rows={rows} />,
   };
   return (
     <div className="chart-pack">
@@ -57,7 +66,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
       </header>
 
       {CHARTS.filter((c) => include.has(c.id)).map((c, k) => (
-        <section key={c.id} className={`chart-section ${k === 0 || c.id !== "2" ? "pagebreak" : ""}`}>
+        <section key={c.id} className={`chart-section ${k === 0 || c.id === "1" || c.id === "3" ? "pagebreak" : ""}`}>
           <h2>{c.id}. {c.title}</h2>
           <p className="story">{story[c.key]}</p>
           {body[c.id]}
@@ -69,7 +78,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
         <ul>
           <li>Readiness scale: Open → Candidate solutions → Under validation → Partially resolved → Resolved. It is an editorial judgement for a defined scope, not an average and not a compliance score.</li>
           <li>Counts include only records the author of this pack is authorised to see. An empty value means no linked record, not that no solution exists.</li>
-          <li>Impact and effort are the register’s 1–4 ordinal inputs; scale definitions remain to be confirmed.</li>
+          <li>Actor families are a provisional grouping of the register’s role map (suggested roles, not confirmed participation). Roles are defined per issue and apply to all its sub-questions. The grouping is listed on the Actors page.</li>
         </ul>
         <p className="no-print"><Link href="/">← Back to dashboard</Link></p>
       </section>

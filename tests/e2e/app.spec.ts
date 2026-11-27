@@ -211,8 +211,9 @@ test("accessibility and mobile sanity", async ({ browser }) => {
 test("charts page tells the data story and respects permissions", async ({ page }) => {
   await login(page, "coordinator@example.org");
   await page.goto("/charts");
-  await expect(page.locator(".chart-section h2")).toHaveCount(3); // 2 charts + notes
-  await expect(page.locator(".key-messages li")).toHaveCount(2);
+  await expect(page.locator(".chart-section h2")).toHaveCount(6); // 5 charts + notes
+  await expect(page.locator(".key-messages li")).toHaveCount(5);
+  await expect(page.locator(".key-messages")).toContainText("Every actor family is in the same position");
   await expect(page.locator(".key-messages")).toContainText("sub-questions (36%) have no documented route yet");
   await expect(page.locator(".chart-section").first()).toContainText("independently checked");
   await expect(page.locator("svg a[href='/sub-issues/07.04']")).toHaveCount(1);

@@ -118,10 +118,17 @@ export function actorStories(d: ChartData, rows: ActorRow[]) {
     const subs = d.subs.filter((s) => iss.has(s.parent));
     return { f, total: subs.length, open: subs.filter((s) => s.readiness === "open").length };
   }).filter((x) => x.total).sort((a, b) => b.open / b.total - a.open / a.total);
+  const pct = (a: number, b: number) => Math.round((a / Math.max(1, b)) * 100);
+  const hi = ratio[0] ?? { open: 0, total: 0 }, lo = ratio[ratio.length - 1] ?? { open: 0, total: 0 };
+  const maxAdv = Math.max(0, ...fams.map((f) => {
+    const iss = issuesOf(rows, f.id);
+    const subs = d.subs.filter((s) => iss.has(s.parent));
+    return pct(subs.filter((s) => ["under_validation", "partially_resolved", "resolved"].includes(s.readiness)).length, subs.length);
+  }));
   const topDec = fams.map((f) => ({ f, n: issuesOf(rows, f.id, "decision_authority").size })).sort((a, b) => b.n - a.n)[0];
   return {
     matrix: `Decision authority sits mainly with ${topDec.f.label} (${topDec.n} of ${d.issues.length} issues). Independent evaluation is spread across ${fams.filter((f) => issuesOf(rows, f.id, "independent_evaluator").size > 0).length} families.`,
-    readiness: `The highest share of questions without a route is found in the issues involving ${ratio[0].f.label} (${ratio[0].open} of ${ratio[0].total}, ${Math.round((ratio[0].open / ratio[0].total) * 100)}%); the lowest in those involving ${ratio[ratio.length - 1].f.label} (${ratio[ratio.length - 1].open} of ${ratio[ratio.length - 1].total}).`,
+    readiness: !ratio.length ? "No accessible sub-questions." : `Every actor family is in the same position: between ${pct(lo.open, lo.total)}% and ${pct(hi.open, hi.total)}% of the questions it is involved in have no route, and at most ${maxAdv}% are being tested or beyond. No group of actors is ahead; progress depends on all of them together.`,
     bottleneck: `Of the ${blocked.length} questions without a route: ${own[0].f.label} own the problem in ${own[0].n}; ${decide[0].f.label} decide on ${decide[0].n}; candidate solvers are mainly ${solve[0].f.label} (${solve[0].n}) and ${solve[1].f.label} (${solve[1].n}); evaluation relies on ${evaluate[0].f.label} (${evaluate[0].n}) and ${evaluate[1].f.label} (${evaluate[1].n}). These are the actors to bring to the table first.`,
   };
 }
