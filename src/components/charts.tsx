@@ -233,7 +233,8 @@ function GridMap({ d, scale, legend, subCell, link, label }: {
   subCell: (s: ChartData["subs"][number]) => CellInfo;
 }) {
   const maxSubs = Math.max(1, ...d.issues.map((i) => d.subs.filter((s) => s.parent === i.code).length));
-  const W = 900, labelW = 290, cellW = (W - labelW - 8) / maxSubs, rowH = 25, headH = 22;
+  const W = 900, labelW = 262, cellW = (W - labelW - 8) / maxSubs, rowH = 32, headH = 22;
+  const perLine = Math.floor((cellW - 10) / 4.9);
   type Line = { kind: "head"; name: string } | { kind: "issue"; i: ChartData["issues"][number] };
   const lines: Line[] = [];
   for (const c of d.communities) {
@@ -245,13 +246,16 @@ function GridMap({ d, scale, legend, subCell, link, label }: {
   let y = 22;
   const rows = lines.map((l) => { const top = y; y += l.kind === "head" ? headH : rowH; return { l, top }; });
   const H = y + 4;
-  const cell = (x: number, top: number, w: number, code: string, info: CellInfo, href: string) => {
+  const cell = (x: number, top: number, w: number, code: string, info: CellInfo, href: string, name: string) => {
     const c = scale[info.state] ?? RAMP.not_assessed;
+    const lines2 = wrap(`${code} ${name}`, perLine, 2);
     const g = (
       <g>
         <title>{`${code} – ${info.tip}`}</title>
         <rect x={x + 1} y={top + 2} width={w - 2} height={rowH - 4} rx={3} fill={c.fill} />
-        <text x={x + w / 2} y={top + rowH / 2 + 4} fontSize="10.5" fontWeight={500} fill={c.ink} textAnchor="middle">{`${code} · ${c.short}`}</text>
+        <text x={x + 6} y={top + (lines2.length === 1 ? rowH / 2 + 3.5 : rowH / 2 - 2)} fontSize="9" fill={c.ink}>
+          {lines2.map((l, k) => <tspan key={k} x={x + 6} dy={k ? 10.5 : 0}>{k === 0 ? <><tspan fontWeight={700}>{code}</tspan>{"\u00a0" + l.slice(code.length).trimStart()}</> : l}</tspan>)}
+        </text>
       </g>
     );
     return link ? <a key={code} href={href}>{g}</a> : <g key={code}>{g}</g>;
@@ -265,18 +269,32 @@ function GridMap({ d, scale, legend, subCell, link, label }: {
           if (l.kind === "head") return <text key={`h${k}`} x={0} y={top + 16} fontSize="12.5" fontWeight="700" fill={INK}>{l.name}</text>;
           const i = l.i;
           const subs = d.subs.filter((s) => s.parent === i.code);
-          const t = i.title.length > 42 ? i.title.slice(0, 41) + "…" : i.title;
+          const t = i.title.length > 38 ? i.title.slice(0, 37) + "…" : i.title;
           return (
             <g key={i.code}>
               {link ? <a href={`/issues/${i.code}`}><text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text></a>
                 : <text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text>}
-              {subs.map((s, n) => cell(labelW + n * cellW, top, cellW, s.code, subCell(s), `/sub-issues/${s.code}`))}
+              {subs.map((s, n) => cell(labelW + n * cellW, top, cellW, s.code, subCell(s), `/sub-issues/${s.code}`, s.title))}
             </g>
           );
         })}
       </svg>
     </figure>
   );
+}
+
+/** Word-wrap into at most `max` lines of `width` characters; ellipsis on overflow (full text in the tooltip). */
+function wrap(text: string, width: number, max: number): string[] {
+  const out: string[] = [];
+  let cur = "";
+  for (const w of text.split(/\s+/)) {
+    if (!cur) cur = w;
+    else if ((cur + " " + w).length <= width) cur += " " + w;
+    else { out.push(cur); cur = w; }
+  }
+  if (cur) out.push(cur);
+  if (out.length > max) { out.length = max; out[max - 1] = out[max - 1].slice(0, width - 1).replace(/\s+\S*$/, "") + "…"; }
+  return out;
 }
 
 /** 1. Readiness map. */
