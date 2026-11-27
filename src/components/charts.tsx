@@ -228,12 +228,12 @@ type Scale = Record<string, { fill: string; ink: string; short: string }>;
 type CellInfo = { state: string; tip: string };
 
 /** Generic issue × sub-question grid, grouped by lead community. */
-function GridMap({ d, scale, legend, issueCell, subCell, issueHead, link, label }: {
-  d: ChartData; scale: Scale; legend: React.ReactNode; issueHead: string; link: boolean; label: string;
-  issueCell: (i: ChartData["issues"][number]) => CellInfo; subCell: (s: ChartData["subs"][number]) => CellInfo;
+function GridMap({ d, scale, legend, subCell, link, label }: {
+  d: ChartData; scale: Scale; legend: React.ReactNode; link: boolean; label: string;
+  subCell: (s: ChartData["subs"][number]) => CellInfo;
 }) {
   const maxSubs = Math.max(1, ...d.issues.map((i) => d.subs.filter((s) => s.parent === i.code).length));
-  const W = 900, labelW = 250, issueW = 120, cellW = (W - labelW - issueW - 16) / maxSubs, rowH = 25, headH = 22;
+  const W = 900, labelW = 290, cellW = (W - labelW - 8) / maxSubs, rowH = 25, headH = 22;
   type Line = { kind: "head"; name: string } | { kind: "issue"; i: ChartData["issues"][number] };
   const lines: Line[] = [];
   for (const c of d.communities) {
@@ -245,13 +245,13 @@ function GridMap({ d, scale, legend, issueCell, subCell, issueHead, link, label 
   let y = 22;
   const rows = lines.map((l) => { const top = y; y += l.kind === "head" ? headH : rowH; return { l, top }; });
   const H = y + 4;
-  const cell = (x: number, top: number, w: number, code: string, info: CellInfo, href: string, bold = false) => {
+  const cell = (x: number, top: number, w: number, code: string, info: CellInfo, href: string) => {
     const c = scale[info.state] ?? RAMP.not_assessed;
     const g = (
       <g>
         <title>{`${code} – ${info.tip}`}</title>
         <rect x={x + 1} y={top + 2} width={w - 2} height={rowH - 4} rx={3} fill={c.fill} />
-        <text x={x + w / 2} y={top + rowH / 2 + 4} fontSize="10.5" fontWeight={bold ? 700 : 500} fill={c.ink} textAnchor="middle">{`${code} · ${c.short}`}</text>
+        <text x={x + w / 2} y={top + rowH / 2 + 4} fontSize="10.5" fontWeight={500} fill={c.ink} textAnchor="middle">{`${code} · ${c.short}`}</text>
       </g>
     );
     return link ? <a key={code} href={href}>{g}</a> : <g key={code}>{g}</g>;
@@ -260,18 +260,17 @@ function GridMap({ d, scale, legend, issueCell, subCell, issueHead, link, label 
     <figure className="chart">
       {legend}
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
-        <text x={labelW + issueW / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">{issueHead}</text>
-        <text x={labelW + issueW + 16 + (cellW * maxSubs) / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Sub-questions</text>
+        <text x={labelW + (cellW * maxSubs) / 2} y={14} fontSize="11" fill={INK2} textAnchor="middle">Sub-questions (investigation questions)</text>
         {rows.map(({ l, top }, k) => {
           if (l.kind === "head") return <text key={`h${k}`} x={0} y={top + 16} fontSize="12.5" fontWeight="700" fill={INK}>{l.name}</text>;
           const i = l.i;
           const subs = d.subs.filter((s) => s.parent === i.code);
-          const t = i.title.length > 36 ? i.title.slice(0, 35) + "…" : i.title;
+          const t = i.title.length > 42 ? i.title.slice(0, 41) + "…" : i.title;
           return (
             <g key={i.code}>
-              <text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text>
-              {cell(labelW, top, issueW, `#${i.code}`, issueCell(i), `/issues/${i.code}`, true)}
-              {subs.map((s, n) => cell(labelW + issueW + 16 + n * cellW, top, cellW, s.code, subCell(s), `/sub-issues/${s.code}`))}
+              {link ? <a href={`/issues/${i.code}`}><text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text></a>
+                : <text x={8} y={top + rowH / 2 + 4} fontSize="12" fill={INK}><tspan fontWeight="600">#{i.code}</tspan> {t}</text>}
+              {subs.map((s, n) => cell(labelW + n * cellW, top, cellW, s.code, subCell(s), `/sub-issues/${s.code}`))}
             </g>
           );
         })}
@@ -284,12 +283,11 @@ function GridMap({ d, scale, legend, issueCell, subCell, issueHead, link, label 
 export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
   return (
     <>
-      <GridMap d={d} scale={RAMP} link={link} label="Readiness map of all issues and sub-questions" issueHead="Issue (overall judgement)"
+      <GridMap d={d} scale={RAMP} link={link} label="Readiness map of all sub-questions"
         legend={<ReadinessLegend />}
-        issueCell={(i) => ({ state: i.readiness, tip: `${i.title}: ${PLAIN[i.readiness] ?? lbl(v, i.readiness)}` })}
         subCell={(s) => ({ state: s.readiness, tip: `${s.title}: ${PLAIN[s.readiness] ?? lbl(v, s.readiness)}` })} />
-      <DataTable caption="Issues and sub-questions by readiness" head={["Issue", "Issue readiness", "Sub-question", "Title", "Sub-question readiness"]}
-        rows={d.subs.map((s) => { const i = d.issues.find((x) => x.code === s.parent); return [s.parent, i ? lbl(v, i.readiness) : "", s.code, s.title, lbl(v, s.readiness)]; })} />
+      <DataTable caption="Sub-questions by readiness" head={["Issue", "Sub-question", "Title", "Readiness"]}
+        rows={d.subs.map((s) => [s.parent, s.code, s.title, lbl(v, s.readiness)])} />
     </>
   );
 }
@@ -297,17 +295,11 @@ export function ReadinessMap({ d, v, link = true }: { d: ChartData; v: VocabMap;
 /** 2. Evidence map: strongest evidence recorded per sub-question. */
 export function EvidenceMap({ d, v, link = true }: { d: ChartData; v: VocabMap; link?: boolean }) {
   const subLevel = (s: ChartData["subs"][number]) => evidenceLevel([...(s.evidence_quality ?? []), ...(s.item_quality ?? [])]);
-  const issueLevel = (i: ChartData["issues"][number]) => {
-    const levels = d.subs.filter((s) => s.parent === i.code).map(subLevel);
-    const own = evidenceLevel(d.issueEvidence[i.code] ?? []);
-    return [...levels, own].reduce((a, b) => (EVIDENCE_LEVELS.indexOf(b) > EVIDENCE_LEVELS.indexOf(a) ? b : a), "none" as (typeof EVIDENCE_LEVELS)[number]);
-  };
   const regTip = (s: ChartData["subs"][number]) => `maturity ${lbl2(v, "maturity", s.maturity)}, regulatory ${lbl2(v, "regulatory_status", s.regulatory_status)}, ${s.context_sources} context source(s), ${s.items} evidence item(s)`;
   return (
     <>
-      <GridMap d={d} scale={EV_SCALE} link={link} label="Evidence map of all sub-questions" issueHead="Issue (best of its sub-questions)"
+      <GridMap d={d} scale={EV_SCALE} link={link} label="Evidence map of all sub-questions"
         legend={<div className="chart-legend" aria-hidden="true">{EVIDENCE_LEVELS.map((l) => <span key={l}><span className="swatch" style={{ background: EV_SCALE[l].fill }} /> {EV_SCALE[l].plain}</span>)}</div>}
-        issueCell={(i) => { const l = issueLevel(i); return { state: l, tip: `${i.title}: best evidence ${EV_SCALE[l].plain}` }; }}
         subCell={(s) => { const l = subLevel(s); return { state: l, tip: `${s.title}: ${EV_SCALE[l].plain}; ${regTip(s)}` }; }} />
       <p className="small muted">Context sources cited by the register (laws, guidance, reports) describe the problem; they are not counted as evidence that a solution works.</p>
       <DataTable caption="Evidence level per sub-question" head={["Sub-question", "Title", "Evidence level", "Maturity", "Regulatory status", "Context sources", "Evidence items"]}
@@ -375,15 +367,15 @@ export function storyLines(d: ChartData) {
   const hl = d.issues.filter((i) => i.impact === 4 && (i.effort ?? 9) <= 2);
   const none = (k: "evidence" | "pilots" | "solutions") => d.issues.filter((i) => !i[k]).length;
   const codes = (l: { code: string }[]) => l.map((i) => `#${i.code}`).join(", ");
-  const rank = (r: string) => READINESS_ORDER.indexOf(r as (typeof READINESS_ORDER)[number]);
-  const masked = d.issues.filter((i) => d.subs.some((s) => s.parent === i.code && rank(s.readiness) >= 0 && rank(s.readiness) < rank(i.readiness)));
+  const withOpen = d.issues.filter((i) => d.subs.some((s) => s.parent === i.code && s.readiness === "open"));
+  const twoOpen = d.issues.filter((i) => d.subs.filter((s) => s.parent === i.code && s.readiness === "open").length >= 2);
   const moving = d.subs.filter((s) => ["under_validation", "partially_resolved", "resolved"].includes(s.readiness));
   const evLevels = d.subs.map((s) => evidenceLevel([...(s.evidence_quality ?? []), ...(s.item_quality ?? [])]));
   const evCount = (l: string) => evLevels.filter((x) => x === l).length;
   const reported = d.subs.filter((_, k) => evLevels[k] === "reported").map((s) => s.code);
   return {
     evidence: `${evCount("none")} of ${d.subs.length} sub-questions have no evidence recorded at all. ${evCount("reported")} rest only on stakeholder statements (${reported.join(", ")}), ${evCount("published")} on published material, and ${evCount("independent") + evCount("verified")} on independent or verified evidence. Most of the register describes problems; proof that solutions work is still to be collected.`,
-    map: `${masked.length} of ${n} issues are rated more advanced than at least one of their own sub-questions (${codes(masked)}): the issue-level rating hides open questions. Movement is concentrated in ${moving.length} sub-questions (${moving.map((s) => s.code).join(", ")}); every other sub-question is open or at the candidate stage.`,
+    map: `${subOpen} of ${subTotal} sub-questions (${Math.round((subOpen / Math.max(1, subTotal)) * 100)}%) have no documented route yet; they touch ${withOpen.length} of ${n} issues. Only ${moving.length} sub-questions are being tested or beyond (${moving.map((s) => s.code).join(", ")}); ${d.subs.filter((s) => s.readiness === "resolved").length} proven. Issues with two or more questions without a route: ${codes(twoOpen) || "none"}.`,
     readiness: `${cand.length} of ${n} issues have candidate solutions but incomplete evidence or acceptance; ${open.length} are open (${codes(open)}); ${adv.length} are under validation or partially resolved (${codes(adv)}); ${res.length} resolved. Readiness is a provisional editorial judgement, not a compliance score.`,
     impact: `${hh.length} issues combine the highest impact and highest effort (${codes(hh)}). ${hl.length ? `${hl.length} high-impact issues need comparatively low effort (${codes(hl)}).` : "No high-impact issue is rated low effort."} Impact and effort are the workbook's unconfirmed 1–4 prioritisation inputs.`,
     sub: `At the level of the ${subTotal} investigation questions, ${subOpen} (${Math.round((subOpen / Math.max(1, subTotal)) * 100)}%) have no documented route yet, and ${subAdv} are under validation or beyond. Detailed questions are less advanced than the issue-level picture suggests.`,

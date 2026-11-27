@@ -213,7 +213,7 @@ test("charts page tells the data story and respects permissions", async ({ page 
   await page.goto("/charts");
   await expect(page.locator(".chart-section h2")).toHaveCount(4); // 3 charts + notes
   await expect(page.locator(".key-messages li")).toHaveCount(3);
-  await expect(page.locator(".key-messages")).toContainText("rated more advanced than at least one of their own sub-questions");
+  await expect(page.locator(".key-messages")).toContainText("sub-questions (36%) have no documented route yet");
   await expect(page.locator(".story").nth(1)).toContainText("sub-questions have no evidence recorded");
   await expect(page.locator("svg a[href='/sub-issues/07.04']")).toHaveCount(2); // readiness map + evidence map
   await page.goto("/charts?c=1&c=3");
