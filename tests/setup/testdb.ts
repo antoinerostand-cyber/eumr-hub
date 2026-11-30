@@ -64,6 +64,8 @@ export async function prepareTestDb() {
   // coal workspace (and the oil & gas cutover it carries)
   const sc = await runImport({ file: WORKBOOK_COAL, commit: true, connectionString: env.owner, operator: "test" });
   if (!sc.committed) throw new Error(`test coal import failed: ${sc.errors} errors`);
+  const { seedCommissionActs } = await import("../../scripts/seed-commission-acts");
+  await seedCommissionActs(env.owner, true);
   const { appPool } = await import("../../src/lib/db");
   await appPool().end();
   (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;

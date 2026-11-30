@@ -89,6 +89,15 @@ npm run import -- --file data/RP_EUMR_Coal_Implementation_Register_v01_2026-11-3
 This also retires the coal-specific oil & gas items (#21, 09.03, 22.02 — kept as history) and adds the two validated
 replacement questions 09.04 and 22.04. Exports and backups produce one workbook per workspace.
 
+## Commission implementing acts
+
+Menu **Commission acts**: the law in force, the agreed amendment and the implementing acts it provides for, with dated
+events, linked questions and the cases to put to the Commission. Initial records (once, re-runnable):
+
+```bash
+npx tsx scripts/seed-commission-acts.ts --commit
+```
+
 ## The platform is the reference (Excel is an export)
 
 Edit content in the application. To get a workbook: **Reports → Download the register (.xlsx)** (same sheets and

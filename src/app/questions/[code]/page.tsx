@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { switchWorkspace, withUser } from "@/lib/db";
 import { compare, monthView, prevPeriod, questionHistory, resolveMonth, stageTerms } from "@/lib/monthly";
 import { recordMeta } from "@/lib/queries";
+import { instrumentsForQuestion, lbl as actLbl, STATUS as ACT_STATUS } from "@/lib/acts";
 import { loadVocab } from "@/lib/vocab";
 import { RecordPanel } from "@/components/forms";
 import { Empty, Flash, SourceList, Text, type SP } from "@/components/ui";
@@ -35,7 +36,7 @@ export default async function QuestionPage({ params, searchParams }: { params: P
     const evidence = (await db.query(`select l.sub_issue_id, l.stance, e.code, e.claim from app.evidence_links l join app.evidence_items e on e.id = l.evidence_id where l.sub_issue_id = any($1::uuid[]) order by e.code`, [allIds])).rows;
     const sources = (await db.query(`select distinct on (s.code, l.sub_issue_id) l.sub_issue_id, s.code, s.title from app.sub_issue_sources l join app.sources s on s.id = l.source_id where l.sub_issue_id = any($1::uuid[]) order by s.code`, [allIds])).rows;
     const solutions = (await db.query(`select l.sub_issue_id, l.coverage, so.code, so.title from app.solution_issue_links l join app.solutions so on so.id = l.solution_id where l.sub_issue_id = any($1::uuid[])`, [allIds])).rows;
-    return { q, m, mv, row, components, evidence, sources, solutions, viaCode, history: await questionHistory(db, q.id), t: await stageTerms(db), meta: await recordMeta(db, q.id), v: await loadVocab(db) };
+    return { q, m, mv, row, components, evidence, sources, solutions, viaCode, history: await questionHistory(db, q.id), acts: await instrumentsForQuestion(db, q.id), t: await stageTerms(db), meta: await recordMeta(db, q.id), v: await loadVocab(db) };
   });
   if (!data) notFound();
   if ("legacyOnly" in data) redirect(`/sub-issues/${code}`);
@@ -107,6 +108,13 @@ export default async function QuestionPage({ params, searchParams }: { params: P
               })}</tbody>
             </table></div>
           ) : <Empty>No observation recorded.</Empty>}
+
+          {data.acts.length > 0 && <>
+            <h2>Commission acts that will settle this question</h2>
+            <ul>{data.acts.map((x: { code: string; title: string; status: string; due_date: string | null; rationale: string | null }) => (
+              <li key={x.code}><Link href={`/acts/${x.code}`}>{x.code} {x.title}</Link> <span className="small muted">— {actLbl(ACT_STATUS, x.status)}{x.due_date ? `, due ${new Date(x.due_date).toISOString().slice(0, 10)}` : ""}. {x.rationale}</span></li>
+            ))}</ul>
+          </>}
 
           <h2>Components and lineage (taxonomy v02 → v03)</h2>
           {data.components.length ? (

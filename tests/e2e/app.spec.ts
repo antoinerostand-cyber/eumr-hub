@@ -341,3 +341,29 @@ test("coal workspace: switch, separate counts and charts, coal register export; 
   await page.goto("/issues/09");
   await expect(page.locator("main")).toContainText("Independent verification and accreditation equivalence");
 });
+
+test("Commission implementing acts: list, instrument, separate dated events, linked case", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.click("nav >> text=Commission acts");
+  await expect(page.locator("h1")).toContainText("Commission implementing acts");
+  await expect(page.locator("main")).toContainText("Law in force");
+  await expect(page.locator("main")).toContainText("Agreed text (not yet adopted)");
+  await expect(page.locator("tr", { hasText: "IA-005" })).toContainText("procedure for countries");
+  await expect(page.locator("tr", { hasText: "IA-005" })).toContainText("no case yet");
+  await page.click("text=IA-004");
+  await expect(page.locator("h1")).toContainText("criteria for sufficiently robust verification");
+  await expect(page.locator("main")).toContainText("CASE-003");
+  await expect(page.locator("main")).toContainText("Missing document");
+  // an adoption is recorded as its own dated event
+  await page.click("text=Add an event");
+  await page.selectOption("select[name=event_kind]", "consultation");
+  await page.fill("input[name=event_date]", "2027-03-01");
+  await page.selectOption("select[name=date_status]", "planned");
+  await page.fill("input[name=note]", "SYNTHETIC e2e: consultation expected");
+  await page.click("button:has-text('Add event')");
+  await expect(page.locator("tr", { hasText: "SYNTHETIC e2e" })).toContainText("Planned");
+  // the question page points to the act
+  await page.goto("/questions/07.02");
+  await expect(page.locator("main")).toContainText("Commission acts that will settle this question");
+  await expect(page.locator("main")).toContainText("IA-004");
+});

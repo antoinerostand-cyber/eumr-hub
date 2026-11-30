@@ -33,6 +33,12 @@ const V = (name: string, label: string, vocab: string, extra: Partial<Field> = {
 const VM = (name: string, label: string, vocab: string): Field => ({ name, label, kind: "vocabMulti", vocab });
 const S = (name: string, label: string, options: [string, string][]): Field => ({ name, label, kind: "select", options });
 
+const ACT_KIND: [string, string][] = [["implementing_act", "Implementing act"], ["delegated_act", "Delegated act"], ["legislative_act", "Legislative act"], ["recommendation", "Recommendation"], ["guidance", "Guidance"], ["other", "Other"]];
+const ACT_TEXT: [string, string][] = [["future_act", "Future act"], ["agreed_text", "Agreed text (not yet adopted)"], ["proposal", "Proposal"], ["in_force", "Law in force"]];
+const ACT_STATUS: [string, string][] = [["expected", "Expected"], ["in_preparation", "In preparation"], ["consultation", "Consultation"], ["adopted", "Adopted"], ["published", "Published (OJ)"], ["in_force", "In force"], ["withdrawn", "Withdrawn"]];
+const ACT_SCOPE: [string, string][] = [["general", "General"], ["country_procedure", "Procedure for countries"], ["country_decision", "Decision on a given country"]];
+const CASE_STATUS_OPTS: [string, string][] = [["proposed", "Proposed"], ["in_preparation", "In preparation"], ["ready", "Ready"], ["submitted", "Submitted"], ["answered", "Answered"], ["dropped", "Dropped"]];
+
 export const ENTITIES: Record<string, EntitySpec> = {
   issue: {
     type: "issue", table: "issues", label: "Issue", code: "issue", titleField: "title", path: (c) => `/issues/${c}`,
@@ -88,6 +94,37 @@ export const ENTITIES: Record<string, EntitySpec> = {
       A("assessment_basis", "Assessment basis / limits"),
       V("assessment_status", "Assessment status", "assessment_status"),
       A("proposed_next_action", "Proposed next action"),
+    ],
+  },
+  act: {
+    type: "act", table: "legal_instruments", label: "Legal instrument", code: { prefix: "IA", width: 3, sep: "-" }, titleField: "title", path: (c) => `/acts/${c}`,
+    fields: [
+      A("title", "Title / object", { required: true }),
+      S("instrument_kind", "Legal nature", ACT_KIND),
+      S("text_status", "Text (law in force / agreed text / future act)", ACT_TEXT),
+      A("legal_basis", "Article / legal basis"),
+      T("version_text", "Version of the text"),
+      T("authority", "Authority"),
+      S("status", "Status", ACT_STATUS),
+      S("scope_kind", "Scope", ACT_SCOPE),
+      T("country", "Country (country decisions only)"),
+      { name: "due_date", label: "Due / planned date", kind: "date" },
+      { name: "effective_date", label: "Effective date", kind: "date" },
+      { name: "official_url", label: "Official source (URL)", kind: "url" },
+      A("decision_expected", "Decision expected from the Commission"),
+      A("notes", "Notes"),
+    ],
+  },
+  case: {
+    type: "case", table: "commission_cases", label: "Case for the Commission", code: { prefix: "CASE", width: 3, sep: "-" }, titleField: "title", path: (c) => `/acts/cases/${c}`,
+    fields: [
+      A("title", "Case", { required: true }),
+      A("question_to_commission", "Question the Commission can settle"),
+      A("description", "Description (anonymised)"),
+      S("status", "Status", CASE_STATUS_OPTS),
+      A("unfavourable_outcome", "Unfavourable result or missing data access (record it too)"),
+      A("data_access", "Data access"),
+      A("notes", "Notes"),
     ],
   },
   solution: {

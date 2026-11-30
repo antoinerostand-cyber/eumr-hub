@@ -73,7 +73,7 @@ export async function acceptInvitation(form: FormData) {
 }
 
 // ------------------------------------------------------------------ workspace switch (Oil & Gas / Coal)
-const WS_TABLES = new Set(["issues", "sources", "organisations", "solutions", "regulatory_precedents", "pilots", "evidence_items", "investigation_actions"]);
+const WS_TABLES = new Set(["issues", "sources", "organisations", "solutions", "regulatory_precedents", "pilots", "evidence_items", "investigation_actions", "legal_instruments", "commission_cases"]);
 
 export async function setWorkspace(form: FormData) {
   await requireUser();
@@ -479,4 +479,29 @@ export async function withdrawRelease(form: FormData) {
 
 export async function whoami() {
   return getCurrentUser();
+}
+
+// ------------------------------------------------------------------ Commission acts: dated events (consultation, adoption, OJ… kept separate)
+const EVENT_KINDS = ["proposal", "agreement", "consultation", "parliament_position", "council_adoption", "adoption", "oj_publication", "entry_into_force", "application", "other"];
+export async function addInstrumentEvent(form: FormData) {
+  const user = await requireUser();
+  const instrumentId = str(form, "instrument_id");
+  const returnTo = safePath(form.get("_return"), "/acts");
+  const kind = str(form, "event_kind"), date = str(form, "event_date"), dateStatus = str(form, "date_status");
+  if (!isUuid(instrumentId) || !EVENT_KINDS.includes(kind) || !["actual", "planned", "provisional"].includes(dateStatus) || (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+    redirect(back(returnTo, { error: "Choose an event type, a date status and a date as YYYY-MM-DD (or leave the date empty)." }));
+  }
+  if (dateStatus === "actual" && !date) redirect(back(returnTo, { error: "An actual event needs its date." }));
+  try {
+    await withUser(user.id, async (db) => {
+      const id = await createRecord(db, "instrument_events", "team");
+      const url = str(form, "source_url");
+      await insertRow(db, "instrument_events", id, { instrument_id: instrumentId, event_kind: kind, event_date: date || null, date_status: dateStatus,
+        source_url: url && /^https?:\/\//i.test(url) ? url.slice(0, 1000) : null, note: str(form, "note").slice(0, 2000) || null });
+    });
+  } catch (e) {
+    redirect(back(returnTo, { error: safeError(e) }));
+  }
+  revalidatePath("/acts", "layout");
+  redirect(back(returnTo, { saved: "1" }));
 }

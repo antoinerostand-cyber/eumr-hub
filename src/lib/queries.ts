@@ -302,6 +302,8 @@ export async function options(db: Db, kind: string): Promise<{ id: string; label
     pilot: "select id, code || ' – ' || title as label from app.pilots where workspace = app.current_ws() order by code",
     precedent: "select id, code || ' – ' || jurisdiction as label from app.regulatory_precedents where workspace = app.current_ws() order by code",
     evidence: "select id, code || ' – ' || left(claim, 80) as label from app.evidence_items where workspace = app.current_ws() order by code",
+    instrument: "select id, code || ' – ' || left(title, 90) as label from app.legal_instruments where workspace = app.current_ws() order by code",
+    case: "select id, code || ' – ' || left(title, 90) as label from app.commission_cases where workspace = app.current_ws() order by code",
   };
   if (!sql[kind]) return [];
   return (await db.query(sql[kind])).rows;

@@ -186,3 +186,7 @@ table.coverage .gap { color: #b0b0b0; }
 .ws-switch button { background: transparent; color: #dfe7f2; border: 0; border-radius: 0; padding: 4px 10px; font-size: 13px; }
 .ws-switch button.on { background: #fff; color: #1f3a5f; font-weight: 600; }
 .retired-banner { background: #fff6e0; border: 1px solid #e8c77a; padding: 8px 12px; border-radius: 4px; margin: 8px 0; }
+/* evidence state of a case for a Commission act */
+.badge.ev-ok { background: #d9efe4; color: #164b37; }
+.badge.ev-missing { background: #fbe3d1; color: #6b3200; }
+.badge.ev-arb { background: #e2e3fb; color: #2b2f78; }

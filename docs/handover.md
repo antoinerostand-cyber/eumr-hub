@@ -1,5 +1,19 @@
 # Handover — Phase A (private working prototype) + v04 monthly tracking
 
+## Commission implementing acts — status 2026-11-30
+
+| Requirement | Status |
+|---|---|
+| Cross-cutting view *Commission acts* (`/acts`): one record per instrument — legal basis and version, nature, object, authority, status, planned/effective dates, official source, linked questions, cases, decision expected | Done |
+| Law in force, agreed text and future acts kept apart | Done — IA-001 Regulation (EU) 2024/1787 (in force); IA-002 targeted amendment 2026/0325(COD) (agreed text); IA-003/004/005 implementing acts due 31 Dec 2027 (information transfer; sufficiently robust verification; third-country equivalence procedure) |
+| Country procedure distinct from a later decision on a country | Done — `scope_kind` (IA-005 = procedure) |
+| Consultation, adoption, OJ publication as separate dated events (actual / planned / provisional) | Done — EP position 26 Nov 2026 (actual), Council adoption 11 Dec 2026 (provisional), OJ (planned, date unknown) |
+| Cases to submit with evidence state (evidence available / missing document / arbitration requested) | Done — CASE-001/002/003, status *proposed*, all *missing document*; IA-005 has no case yet |
+| Initial data | `npx tsx scripts/seed-commission-acts.ts --commit` (re-run reuses the same records; reports unresolved question codes) |
+| Not done (owner decision: focus on implementing acts) | Interview source, UNEP/OGMP indicators, verifier profiles, M/624, NPL, pathway comparison, MiQ–OGMP question, Network of Competent Authorities, re-rating proposals |
+
+Tests: `npm test` → 8 files, **98 passed**; `npm run test:e2e` → **16 passed**. Screenshots: `docs/screenshots/acts-*.png`.
+
 ## Coal workspace — status 2026-11-30
 
 | Requirement | Status |

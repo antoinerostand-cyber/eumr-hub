@@ -1,0 +1,51 @@
+/** Commission implementing acts: seeded once, re-run reuses the same records; RLS applies; events stay separate. */
+import { describe, expect, it } from "vitest";
+import { seedCommissionActs } from "../../scripts/seed-commission-acts";
+import { instrumentDetail, listCases, listInstruments } from "../../src/lib/acts";
+import { as, owner, U } from "./helpers";
+
+describe("Commission implementing acts", () => {
+  it("keeps the law in force, the agreed text and the three future acts apart", async () => {
+    const acts = await as(U.researcher, (db) => listInstruments(db));
+    const by = (c: string) => acts.find((a) => a.code === c)!;
+    expect(by("IA-001").text_status).toBe("in_force");
+    expect(by("IA-002").text_status).toBe("agreed_text");
+    for (const c of ["IA-003", "IA-004", "IA-005"]) {
+      expect(by(c)).toMatchObject({ text_status: "future_act", instrument_kind: "implementing_act", status: "expected", parent_code: "IA-002" });
+      expect(new Date(by(c).due_date).toISOString().slice(0, 10)).toBe("2027-12-31");
+    }
+    expect(by("IA-005").scope_kind).toBe("country_procedure"); // a procedure, not a decision on a given country
+  });
+
+  it("records consultation/adoption/OJ as separate events, with planned and provisional dates labelled", async () => {
+    const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-002"));
+    expect(a!.events.map((e: { event_kind: string; date_status: string }) => `${e.event_kind}:${e.date_status}`))
+      .toEqual(["parliament_position:actual", "council_adoption:provisional", "oj_publication:planned"]);
+  });
+
+  it("links questions and cases, with an explicit evidence state", async () => {
+    const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-004"));
+    expect(a!.questions.map((q: { code: string }) => q.code)).toEqual(["07.01", "07.02", "07.03", "09.01", "09.04", "14.02", "16.02"]);
+    expect(a!.cases.map((c: { code: string; evidence_state: string; status: string }) => `${c.code}:${c.evidence_state}:${c.status}`))
+      .toEqual(["CASE-001:missing_document:proposed", "CASE-003:missing_document:proposed"]);
+    const ia5 = await as(U.researcher, (db) => instrumentDetail(db, "IA-005"));
+    expect(ia5!.cases).toHaveLength(0);
+  });
+
+  it("a second run reuses the same records and changes nothing", async () => {
+    const before = await owner((c) => c.query(`select (select count(*) from app.legal_instruments)::int i, (select count(*) from app.instrument_events)::int e,
+      (select count(*) from app.instrument_questions)::int q, (select count(*) from app.commission_cases)::int c, (select count(*) from app.instrument_cases)::int l`));
+    const r = await seedCommissionActs(process.env.DATABASE_OWNER_URL!, true);
+    expect(r.unresolved).toEqual([]);
+    expect(r.report.every((l) => l.startsWith("kept"))).toBe(true);
+    const after = await owner((c) => c.query(`select (select count(*) from app.legal_instruments)::int i, (select count(*) from app.instrument_events)::int e,
+      (select count(*) from app.instrument_questions)::int q, (select count(*) from app.commission_cases)::int c, (select count(*) from app.instrument_cases)::int l`));
+    expect(after.rows[0]).toEqual(before.rows[0]);
+  });
+
+  it("is invisible to an account without access, and scoped to the oil & gas workspace", async () => {
+    expect(await as(U.contributorB, (db) => listInstruments(db))).toHaveLength(0);
+    expect(await as(U.contributorB, (db) => listCases(db))).toHaveLength(0);
+    expect((await as(U.admin, (db) => db.query("select * from app.instrument_events"))).rowCount).toBe(0);
+  });
+});

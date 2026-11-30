@@ -856,3 +856,14 @@ Generated from the live schema (migrations 001–011). Every table in `app` exce
 | `solutions.evidence_type_text` | Coal "Evidence type" |
 | `app.current_ws()` | Workspace selected for the current request (set by the application per transaction) |
 | `app.next_issue_code(workspace)` | Next issue code in a workspace (`23`, `C19`) |
+
+
+## Migration 013 — Commission acts
+
+| Table | Meaning |
+|---|---|
+| `app.legal_instruments` | One instrument: code `IA-nnn`, workspace, title/object, `instrument_kind`, `text_status` (in_force / agreed_text / proposal / future_act), legal basis, version, authority, `status`, `scope_kind` (general / country_procedure / country_decision), country, due and effective dates, official URL, decision expected, notes, `parent_id` (empowering text) |
+| `app.instrument_events` | Dated event of an instrument (proposal, agreement, consultation, parliament_position, council_adoption, adoption, oj_publication, entry_into_force, application, other) with `date_status` actual / planned / provisional, source URL, note |
+| `app.instrument_questions` | Instrument ↔ active question, with rationale |
+| `app.commission_cases` | Anonymised case for the Commission: code `CASE-nnn`, question it can settle, description, status (proposed … answered / dropped), unfavourable outcome, data access |
+| `app.instrument_cases` | Instrument ↔ case, with `evidence_state` evidence_available / missing_document / arbitration_requested |

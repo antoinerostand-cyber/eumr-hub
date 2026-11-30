@@ -33,5 +33,7 @@ export const LINKS: Record<string, LinkSpec> = {
   issue_community: { table: "issue_communities", a: "issue_id", b: "community_id" },
   org_issue: { table: "organisation_issues", a: "organisation_id", b: "issue_id" },
   org_community: { table: "organisation_communities", a: "organisation_id", b: "community_id" },
+  act_question: { table: "instrument_questions", a: "instrument_id", b: "sub_issue_id", extra: ["rationale"] },
+  act_case: { table: "instrument_cases", a: "instrument_id", b: "case_id", extra: ["evidence_state", "note"], enums: { evidence_state: ["evidence_available", "missing_document", "arbitration_requested"] } },
   assignment_org: { table: "stakeholder_assignment_organisations", a: "assignment_id", b: "organisation_id", extra: ["matched_text"], fixed: { match_basis: "curator" } },
 };
