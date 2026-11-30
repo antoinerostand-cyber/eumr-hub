@@ -73,3 +73,18 @@ export const qs = (f: Record<string, string | undefined>) => {
   const s = u.toString();
   return s ? `?${s}` : "";
 };
+
+/** Multiline source list: public http(s) links rendered as links; private library links never exposed as public sources. */
+export function SourceList({ text }: { text: string | null | undefined }) {
+  const items = (text ?? "").split(/\n+/).map((s) => s.trim()).filter(Boolean);
+  if (!items.length) return <span className="unknown">No source recorded</span>;
+  return (
+    <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+      {items.map((u, k) => {
+        if (/chatgpt\.com\/library/i.test(u)) return <li key={k}><span className="badge restricted">private reference</span> stakeholder material held privately; not a public source</li>;
+        const ok = /^https?:\/\//i.test(u);
+        return <li key={k}>{ok ? <a href={u} target="_blank" rel="noopener noreferrer nofollow">{u.replace(/^https?:\/\//, "").slice(0, 90)}</a> : u}</li>;
+      })}
+    </ul>
+  );
+}

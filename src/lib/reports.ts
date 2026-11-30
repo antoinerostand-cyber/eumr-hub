@@ -3,7 +3,7 @@
  * record IDs it includes; a saved snapshot is readable only by users who can read all of them.
  */
 import type { Db } from "./db";
-import { chartData } from "./charts";
+import { defaultMonth, monthView, stageTerms } from "./monthly";
 import { dashboard, getIssue, issueDetail, listIssues, listPilots, listActions } from "./queries";
 
 export type Report = {
@@ -25,12 +25,16 @@ export async function buildReport(db: Db, template: string, param: string): Prom
     const issue = await getIssue(db, param);
     if (!issue) return null;
     const d = await issueDetail(db, issue.id);
+    const period = await defaultMonth(db);
+    const month = period ? await monthView(db, period) : null;
+    const activeQs = month ? month.rows.filter((r) => r.parent === issue.code) : [];
     const ids = [issue.id, ...d.subIssues.map((x) => x.id), ...d.sources.map((x) => x.id), ...d.solutions.map((x) => x.link_id), ...d.pilots.map((x) => x.id),
-      ...d.roles.map((x) => x.id), ...d.actions.map((x) => x.id), ...d.evidence.map((x) => x.id), ...d.precedents.map((x) => x.id)];
+      ...d.roles.map((x) => x.id), ...d.actions.map((x) => x.id), ...d.evidence.map((x) => x.id), ...d.precedents.map((x) => x.id),
+      ...activeQs.flatMap((q) => [q.id, ...(q.obs ? [q.obs.id] : [])])];
     return {
       template, title: `Issue brief #${issue.code} – ${issue.title}`, asOf: new Date(issue.updated_at ?? Date.now()).toISOString(), generatedAt: now,
       scopeNote: DISCLAIMER, recordIds: [...new Set(ids)],
-      data: { issue, ...d },
+      data: { issue, ...d, activeQs, period, terms: await stageTerms(db) },
     };
   }
   if (template === "executive") {
@@ -38,10 +42,13 @@ export async function buildReport(db: Db, template: string, param: string): Prom
     const issues = await listIssues(db, {});
     const pilots = await listPilots(db, {});
     const actions = await listActions(db, { status: "open,in_progress" });
+    const period = await defaultMonth(db);
+    const month = period ? await monthView(db, period) : null;
     const ids = [...issues.map((i) => i.id), ...pilots.map((p) => p.id), ...actions.map((a) => a.id)];
     return {
       template, title: "Executive readiness report", asOf: dash.totals.as_of ? new Date(dash.totals.as_of).toISOString() : now, generatedAt: now,
-      scopeNote: DISCLAIMER, recordIds: ids, data: { dash, issues, pilots, actions, charts: await chartData(db) },
+      scopeNote: DISCLAIMER, recordIds: [...ids, ...(month ? month.rows.filter((r) => r.obs).map((r) => r.obs!.id) : [])],
+      data: { dash, issues, pilots, actions, month, terms: await stageTerms(db) },
     };
   }
   if (template === "organisation") {

@@ -38,7 +38,7 @@ export async function listIssues(db: Db, f: Filters) {
     select i.id, i.code, i.title, i.definition, i.impact, i.effort, i.readiness, i.readiness_approval, i.evidence_state,
            i.unproven, i.next_test, i.investigation_priority, i.assessment_scope, i.products,
            c.code as community_code, c.name as community, r.review_status,
-           (select count(*) from app.sub_issues s where s.parent_issue_id = i.id)::int as sub_count,
+           (select count(*) from app.sub_issues s where s.parent_issue_id = i.id and s.taxonomy_version = app.active_taxonomy())::int as sub_count,
            (select count(*) from app.solution_issue_links l where l.issue_id = i.id)::int as solution_count,
            (select count(*) from app.issue_sources l where l.issue_id = i.id)::int as source_count,
            (select count(*) from app.evidence_links l where l.issue_id = i.id)::int as evidence_count,
@@ -55,7 +55,7 @@ export async function listIssues(db: Db, f: Filters) {
 export async function subIssuesFor(db: Db, issueIds: string[]) {
   if (!issueIds.length) return [];
   return (await db.query(`select s.*, i.code as parent_code from app.sub_issues s join app.issues i on i.id = s.parent_issue_id
-    where s.parent_issue_id = any($1::uuid[]) order by s.code`, [issueIds])).rows;
+    where s.parent_issue_id = any($1::uuid[]) and s.taxonomy_version = app.active_taxonomy() order by s.code`, [issueIds])).rows;
 }
 
 export async function getIssue(db: Db, code: string) {
@@ -67,7 +67,8 @@ export async function getIssue(db: Db, code: string) {
 export async function issueDetail(db: Db, issueId: string) {
   const q = async (sql: string) => (await db.query(sql, [issueId])).rows;
   const [subIssues, sources, solutions, pilots, precedents, roles, actions, evidence, links, assessments, challenges, contributing, requirements] = await Promise.all([
-    q(`select * from app.sub_issues where parent_issue_id = $1 order by code`),
+    q(`select s.*, (select json_agg(json_build_object('code', a.code, 'title', a.title)) from app.sub_issue_lineage l join app.sub_issues a on a.id = l.active_sub_issue_id where l.legacy_sub_issue_id = s.id) as successors
+         from app.sub_issues s where s.parent_issue_id = $1 and s.taxonomy_version <> app.active_taxonomy() order by s.code`),
     q(`select l.id as link_id, l.locator, l.context, s.* from app.issue_sources l join app.sources s on s.id = l.source_id where l.issue_id = $1 order by s.code`),
     q(`select l.id as link_id, l.coverage, l.mechanism, l.limitations as link_limitations, s.code, s.title, s.provider_text, s.maturity, s.evidence_quality,
               s.regulatory_status, s.environmental_effect, s.gap_next_step, s.is_research_lead
@@ -249,14 +250,14 @@ export async function listActions(db: Db, f: Filters) {
 export async function dashboard(db: Db) {
   const one = async (sql: string) => (await db.query(sql)).rows;
   const [totals, byCommunity, subReadiness, priorities, actions, recent, pilots] = await Promise.all([
-    one(`select (select count(*) from app.issues)::int as issues, (select count(*) from app.sub_issues)::int as sub_issues,
+    one(`select (select count(*) from app.issues)::int as issues, (select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy())::int as sub_issues,
                 (select count(*) from app.stakeholder_assignments)::int as roles, (select count(*) from app.solutions)::int as solutions,
                 (select count(*) from app.sources)::int as sources, (select count(*) from app.organisations)::int as organisations,
                 (select count(*) from app.pilots)::int as pilots, (select count(*) from app.evidence_items)::int as evidence,
                 (select count(*) from app.regulatory_decisions where decision_kind = 'written_decision')::int as decisions,
                 (select max(updated_at) from app.records) as as_of`),
     one(`select c.code, c.name, i.readiness, count(i.id)::int as n from app.communities c left join app.issues i on i.lead_community_id = c.id group by 1,2,3 order by 2`),
-    one(`select readiness, count(*)::int as n from app.sub_issues group by 1`),
+    one(`select readiness, count(*)::int as n from app.sub_issues where taxonomy_version = 'v02' group by 1`),
     one(`select i.code, i.title, i.readiness, i.impact, i.effort, i.investigation_priority from app.issues i
           where i.readiness in ('open','candidate_solutions') order by case i.readiness when 'open' then 0 else 1 end, i.impact desc nulls last, i.effort, i.code limit 8`),
     one(`select a.code, a.question, a.status, a.priority, a.due_date, i.code as issue_code from app.investigation_actions a left join app.issues i on i.id = a.issue_id
@@ -274,7 +275,9 @@ export async function search(db: Db, q: string) {
   const run = (sql: string) => db.query(sql, [q, q.trim()]).then((r) => r.rows);
   const parts = await Promise.all([
     run(`select 'issue' as kind, code, title, '/issues/' || code as href, ts_rank(fts, websearch_to_tsquery('english',$1)) as rank from app.issues where fts @@ websearch_to_tsquery('english',$1) or code = $2`),
-    run(`select 'sub-issue' as kind, code, title as title, '/sub-issues/' || code as href, ts_rank(fts, websearch_to_tsquery('english',$1)) as rank from app.sub_issues where fts @@ websearch_to_tsquery('english',$1) or code = $2`),
+    run(`select case when taxonomy_version = app.active_taxonomy() then 'question' else 'historical question (v02)' end as kind, code, title as title,
+      case when taxonomy_version = app.active_taxonomy() then '/questions/' else '/sub-issues/' end || code as href, ts_rank(fts, websearch_to_tsquery('english',$1)) as rank
+      from app.sub_issues where fts @@ websearch_to_tsquery('english',$1) or code = $2`),
     run(`select 'solution' as kind, code, title as title, '/solutions/' || code as href, ts_rank(fts, websearch_to_tsquery('english',$1)) as rank from app.solutions where fts @@ websearch_to_tsquery('english',$1) or code = upper($2)`),
     run(`select 'source' as kind, code, title as title, '/evidence/sources/' || code as href, ts_rank(fts, websearch_to_tsquery('english',$1)) as rank from app.sources where fts @@ websearch_to_tsquery('english',$1) or code = upper($2)`),
     run(`select 'evidence' as kind, code, left(claim, 160) as title, '/evidence/items/' || code as href, ts_rank(fts, websearch_to_tsquery('english',$1)) as rank from app.evidence_items where fts @@ websearch_to_tsquery('english',$1) or code = upper($2)`),
@@ -289,7 +292,7 @@ export async function search(db: Db, q: string) {
 export async function options(db: Db, kind: string): Promise<{ id: string; label: string }[]> {
   const sql: Record<string, string> = {
     issue: "select id, code || ' – ' || title as label from app.issues order by code",
-    sub_issue: "select id, code || ' – ' || title as label from app.sub_issues order by code",
+    sub_issue: "select id, code || ' – ' || title as label from app.sub_issues where taxonomy_version = app.active_taxonomy() order by code",
     source: "select id, code || ' – ' || left(title, 90) as label from app.sources order by length(code), code",
     solution: "select id, code || ' – ' || title as label from app.solutions order by code",
     community: "select id, name as label from app.communities order by name",

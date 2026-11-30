@@ -4,20 +4,25 @@ import { withUser } from "@/lib/db";
 import { dashboard, listCommunities } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
 import { Empty, fmtDate, Readiness, VBadge } from "@/components/ui";
-import { chartData } from "@/lib/charts";
-import { ReadinessByCommunity } from "@/components/charts";
+import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
+import { StageByCommunity } from "@/components/monthCharts";
+import { MonthPicker } from "@/components/MonthPicker";
 
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const { d, v, communities, cd } = await withUser(user.id, async (db) => ({ d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db), cd: await chartData(db) }));
+  const { d, v, communities, m, mv, terms } = await withUser(user.id, async (db) => {
+    const m = await resolveMonth(db, sp.month, user.roles);
+    return { d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db), m, mv: m.period ? await monthView(db, m.period) : null, terms: await stageTerms(db) };
+  });
+  const st = mv ? monthStory(mv, (c) => terms.stages.find((x) => x.code === c)?.label ?? c) : null;
   const states = (v.get("readiness") ?? []).filter((t) => t.code !== "not_assessed");
   const cell = (comm: string, r: string) => d.byCommunity.find((x) => x.code === comm && x.readiness === r)?.n ?? 0;
   const t = d.totals;
   return (
     <>
       {sp.denied && <p className="flash err">You do not have the role required for that page.</p>}
-      <h1>EUMR implementation readiness</h1>
+      <h1>EUMR implementation</h1>
       <p className="lede">
         The EU Methane Regulation (Regulation (EU) 2024/1787) requires operators, importers, verifiers and authorities to turn methane
         obligations into practice. This workspace connects existing research, regulation, industrial experience and pilots issue by issue,
@@ -31,18 +36,31 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
       <div className="grid4" aria-label="Record counts">
         {[
-          ["Implementation issues", t.issues, "/issues"], ["Sub-issues (investigation questions)", t.sub_issues, "/issues?expand=1"],
+          ["Implementation issues", t.issues, "/issues"], ["Active questions (taxonomy v03)", t.sub_issues, "/issues?expand=1"],
           ["Stakeholder role mappings (suggested, not confirmed)", t.roles, "/organisations/roles"], ["Solutions & research leads", t.solutions, "/solutions"],
-          ["Real-world pilots", t.pilots, "/pilots"], ["Sources", t.sources, "/evidence"], ["Evidence items", t.evidence, "/evidence?tab=items"],
+          ["Pilots (distinct pilot records)", t.pilots, "/pilots"], ["Sources", t.sources, "/evidence"], ["Evidence items", t.evidence, "/evidence?tab=items"],
           ["Documented regulatory decisions", t.decisions, "/pilots"],
         ].map(([l, n, href]) => (
           <div className="card" key={String(l)}><Link className="stat" href={String(href)}>{String(n)}</Link><span className="small muted">{l}</span></div>
         ))}
       </div>
 
-      <h2>Issue readiness by lead community</h2>
-      <ReadinessByCommunity d={cd} v={v} />
-      <p className="small"><Link href="/charts">All charts and PDF export →</Link></p>
+      {mv && st ? (
+        <section>
+          <h2>Implementation stage — {mv.period}{mv.status === "draft" ? " (draft)" : ""}</h2>
+          <MonthPicker months={m.months} current={mv.period} action="/" />
+          <p className="story">{st.map}</p>
+          <StageByCommunity v={mv} t={terms} />
+          <div className="grid2">
+            <div className="card"><strong>{mv.routeUnresolved.length}</strong> route unresolved (G) · <strong>{mv.openCondition.length}</strong> open condition (N1) — overlapping sets, not additive. <Link href={`/charts?month=${mv.period}&c=5`}>Details</Link></div>
+            <div className="card">{st.fieldwork}</div>
+          </div>
+          <p className="small"><Link href={`/charts?month=${mv.period}`}>All five charts and PDF →</Link> · <Link href="/monthly">Monthly review →</Link></p>
+        </section>
+      ) : <p className="unknown">No review month is available to you yet.</p>}
+
+      <h2>Issue readiness — 27 Nov baseline (historical)</h2>
+      <p className="small muted">Issue-level editorial readiness from the 27 Nov register. Kept for reference; it is not part of the monthly implementation calculation.</p>
       <div className="table-wrap">
         <table>
           <caption className="skip">Number of issues per readiness state and lead community</caption>

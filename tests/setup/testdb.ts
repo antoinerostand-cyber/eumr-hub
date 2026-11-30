@@ -9,6 +9,8 @@ import { loadEnv } from "../../scripts/env";
 export const TEST_DB = "eumr_test";
 export const ROOT = path.resolve(__dirname, "../..");
 export const WORKBOOK = path.join(ROOT, "data", "RP_EUMR_Implementation_Register.xlsx");
+export const WORKBOOK_V04 = path.join(ROOT, "data", "RP_EUMR_Monthly_Implementation_Tracker_v04_2026-11-30.xlsx");
+export const PRE_MIGRATION_EVIDENCE = "EV-8001";
 export const DEMO_PASSWORD = "local-demo-password";
 
 const swapDb = (url: string) => {
@@ -40,5 +42,26 @@ export async function prepareTestDb() {
   if (!s.committed) throw new Error(`test import failed: ${s.errors} errors`);
   const { createDemoUsers } = await import("../../scripts/demo-users");
   await createDemoUsers(env.owner, DEMO_PASSWORD);
+  // a researcher's record linked to the legacy question 07.03 BEFORE the v04 migration (must survive it)
+  const { withUser } = await import("../../src/lib/db");
+  const { createRecord, insertRow } = await import("../../src/lib/records");
+  const { Client } = await import("pg");
+  const c = new Client({ connectionString: env.owner });
+  await c.connect();
+  const rid = (await c.query("select id from app.users where email = 'researcher@example.org'")).rows[0].id;
+  await c.end();
+  await withUser(rid, async (db) => {
+    const legacy = (await db.query("select id from app.sub_issues where code = '07.03'")).rows[0].id;
+    const ev = await createRecord(db, "evidence_items", "team");
+    await insertRow(db, "evidence_items", ev, { code: PRE_MIGRATION_EVIDENCE, claim: "SYNTHETIC pre-migration note on cross-border verifier oversight" });
+    const l = await createRecord(db, "evidence_links", "team");
+    await insertRow(db, "evidence_links", l, { evidence_id: ev, sub_issue_id: legacy, stance: "context" });
+  });
+  // v04 migration: 69 legacy → 66 active questions + November baseline observations
+  const s4 = await runImport({ file: WORKBOOK_V04, commit: true, connectionString: env.owner, operator: "test" });
+  if (!s4.committed) throw new Error(`test v04 import failed: ${s4.errors} errors`);
+  const { appPool } = await import("../../src/lib/db");
+  await appPool().end();
+  (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;
   return env;
 }

@@ -75,7 +75,7 @@ async function readXml(zip: JSZip, name: string): Promise<XNode | null> {
   return parser.parse(s) as XNode;
 }
 
-type Cell = { value: CellValue; formula: boolean };
+type Cell = { value: CellValue; formula: boolean; cached: CellValue };
 type Grid = Map<number, Map<number, Cell>>;
 
 export async function readSheets(buf: Buffer): Promise<{ sheets: Map<string, Grid>; merged: Map<string, string[]>; order: string[]; notes: string[] }> {
@@ -124,6 +124,14 @@ export async function readSheets(buf: Buffer): Promise<{ sheets: Map<string, Gri
         const hasFormula = c["f"] !== undefined;
         const raw = c["v"] === undefined ? undefined : textOf(c["v"]);
         let value: CellValue = null;
+        let cached: CellValue = null;
+        if (hasFormula) {
+          // cached result written by the spreadsheet application; read for reconciliation only, never computed
+          if (t === "str" || t === "e") cached = raw ?? null;
+          else if (t === "s" && raw !== undefined) cached = shared[Number(raw)] ?? null;
+          else if (t === "b") cached = raw === "1" ? "TRUE" : "FALSE";
+          else if (raw !== undefined && raw !== "") cached = Number.isFinite(Number(raw)) ? Number(raw) : raw;
+        }
         if (!hasFormula) {
           if (t === "s" && raw !== undefined) value = shared[Number(raw)] ?? null;
           else if (t === "inlineStr") value = textOf(c["is"]);
@@ -132,7 +140,7 @@ export async function readSheets(buf: Buffer): Promise<{ sheets: Map<string, Gri
           else if (raw !== undefined && raw !== "") value = Number.isFinite(Number(raw)) ? Number(raw) : raw;
         }
         if (!grid.has(rn)) grid.set(rn, new Map());
-        grid.get(rn)!.set(col, { value, formula: hasFormula });
+        grid.get(rn)!.set(col, { value, formula: hasFormula, cached });
       }
     }
     merged.set(name, asArray((worksheet?.["mergeCells"] as XNode)?.["mergeCell"] as XNode[]).map((m) => String(m["@_ref"])));
@@ -142,7 +150,11 @@ export async function readSheets(buf: Buffer): Promise<{ sheets: Map<string, Gri
   return { sheets, merged, order, notes };
 }
 
-export async function readWorkbookBuffer(buf: Buffer, expected: Record<string, string[]>): Promise<WorkbookData> {
+/**
+ * `referenceSheets`: sheets whose formula cells are reported with their CACHED results (as produced by the
+ * spreadsheet application). Used only to reconcile the app's own calculations; formulas are never executed.
+ */
+export async function readWorkbookBuffer(buf: Buffer, expected: Record<string, string[]>, referenceSheets: string[] = []): Promise<WorkbookData> {
   const { sheets: grids, merged, order, notes } = await readSheets(buf);
   const sheets = new Map<string, SheetData>();
   for (const name of order) {
@@ -177,7 +189,8 @@ export async function readWorkbookBuffer(buf: Buffer, expected: Record<string, s
       const values: Record<string, CellValue> = {};
       let any = false;
       for (const [c, h] of cols) {
-        const v = line.get(c)?.value ?? null;
+        const cell = line.get(c);
+        const v = (cell?.formula && referenceSheets.includes(name) ? cell.cached : cell?.value) ?? null;
         values[h] = typeof v === "string" && v.trim() === "" ? null : v;
         if (values[h] != null) any = true;
       }
@@ -188,4 +201,5 @@ export async function readWorkbookBuffer(buf: Buffer, expected: Record<string, s
   return { sheets, sheetNames: order, packageNotes: notes };
 }
 
-export const readWorkbook = (file: string, expected: Record<string, string[]>) => readWorkbookBuffer(fs.readFileSync(file), expected);
+export const readWorkbook = (file: string, expected: Record<string, string[]>, referenceSheets: string[] = []) =>
+  readWorkbookBuffer(fs.readFileSync(file), expected, referenceSheets);

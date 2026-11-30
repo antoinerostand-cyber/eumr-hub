@@ -46,14 +46,14 @@ async function loadVocab(c: Client): Promise<Vocab> {
 export async function runImport(opts: { file: string; commit: boolean; connectionString: string; operator?: string }): Promise<ImportSummary> {
   const buf = fs.readFileSync(opts.file);
   const checksum = crypto.createHash("sha256").update(buf).digest("hex");
-  const wb = await readWorkbook(opts.file, EXPECTED_HEADERS);
+  const wb = await readWorkbook(opts.file, EXPECTED_HEADERS, ["Monthly Detail", "Monthly Map"]);
 
   const c = new Client({ connectionString: opts.connectionString });
   await c.connect();
   const mode = opts.commit ? "commit" : "dry_run";
   try {
     const vocab = await loadVocab(c);
-    const { plan, log, rawRows } = buildPlan(wb, vocab);
+    const { plan, log, rawRows, profile, v04 } = buildPlan(wb, vocab);
     const prev = await c.query("select id, started_at from app.import_batches where checksum=$1 and mode='commit' and status='completed' order by started_at desc limit 1", [checksum]);
     if (prev.rowCount) log.push({ severity: "info", code: "same_checksum", message: `Identical file already committed (batch ${prev.rows[0].id}); expecting no changes.` });
 
@@ -70,6 +70,18 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
       await c.query("select set_config('app.user_id', $1, true)", [SYSTEM_IMPORT_USER]);
       const groups = await c.query<{ slug: string; id: string }>("select slug, id from app.groups where slug in ('core-research-team','coordinators')");
       const gid = Object.fromEntries(groups.rows.map((g) => [g.slug, g.id]));
+      // v04: authoritative dictionaries and review months first (needed by validation triggers / FKs)
+      if (v04) {
+        for (const t of v04.vocabTerms) {
+          await c.query(`insert into app.vocab_terms(vocab, code, label, definition, sort_order, fill, text_color) values ($1,$2,$3,$4,$5,$6,$7)
+            on conflict (vocab, code) do update set label = excluded.label, definition = excluded.definition, sort_order = excluded.sort_order, fill = excluded.fill, text_color = excluded.text_color`,
+            [t.vocab, t.code, t.label, t.definition, t.sort_order, t.fill, t.text_color]);
+        }
+        for (const m of v04.months) {
+          // imported months are completed reviews: stored closed (baseline), never reopened by a refresh
+          await c.query(`insert into app.review_months(period, status, note, closed_at) values ($1, 'closed', 'Imported from the monthly tracker workbook', now()) on conflict (period) do nothing`, [m]);
+        }
+      }
       const ids = new Map<string, string>(); // type|key -> uuid
       const existing = await c.query<{ record_type: string; import_key: string; id: string; import_hash: string; locally_modified: boolean }>(
         "select record_type, import_key, id, import_hash, locally_modified from app.records where import_key is not null");
@@ -139,6 +151,12 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         select 'ISSUE', coalesce(max(code::int),0)+1 from app.issues
         on conflict (prefix) do update set next_value = greatest(app.code_counters.next_value, excluded.next_value)`);
 
+      if (profile === "v04" && errors === 0) {
+        // stored schema version: the crosswalk has been applied once; v03 is now the active taxonomy
+        const before = (await c.query<{ value: string }>("select value from app.settings where key = 'active_taxonomy'")).rows[0]?.value;
+        await c.query("update app.settings set value = 'v03', updated_at = now() where key = 'active_taxonomy'");
+        log.push({ severity: "info", code: "migration", message: before === "v03" ? "Taxonomy already v03: internal IDs retained, no migration re-applied" : `Taxonomy migrated ${before} → v03 (69 legacy questions retained as history and linked to their active successors)` });
+      }
       if (opts.commit && errors === 0) {
         await c.query("commit");
         committed = true;
@@ -182,7 +200,7 @@ export function formatSummary(s: ImportSummary, verbose = false): string {
   lines.push("");
   lines.push(`Errors: ${s.errors}  Warnings: ${s.warnings}  Committed: ${s.committed ? "yes" : "no"}`);
   lines.push("");
-  const shown = verbose ? s.log : s.log.filter((l) => l.severity !== "info" || ["baseline_ok", "readiness_distribution", "derived_sheet_ignored", "same_checksum"].includes(l.code));
+  const shown = verbose ? s.log : s.log.filter((l) => l.severity !== "info" || ["baseline_ok", "readiness_distribution", "derived_sheet_ignored", "same_checksum", "reconciliation", "month_summary", "migration", "dictionary", "workbook_profile"].includes(l.code));
   for (const l of shown) lines.push(`- [${l.severity}] ${l.code}${l.sheet ? ` (${l.sheet}${l.row ? ` row ${l.row}` : ""})` : ""}: ${l.message}`);
   return lines.join("\n");
 }

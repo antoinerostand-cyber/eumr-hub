@@ -1,8 +1,8 @@
 /* Print-ready report rendering shared by live reports and saved snapshots. */
 import type { Report } from "@/lib/reports";
 import { label, labels, type VocabMap } from "@/lib/vocab";
-import { ReadinessByCommunity, storyLines, SubIssueReadiness } from "./charts";
-import type { ChartData } from "@/lib/charts";
+import { GapsChart, ImplementationMap, StageByCommunity } from "./monthCharts";
+import { monthStory, type MonthRow, type MonthView, type Term } from "@/lib/monthly";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -42,7 +42,14 @@ function IssueBrief({ d, v }: { d: R; v: VocabMap }) {
       <p><strong>{label(v, "readiness", i.readiness)}</strong> ({i.readiness_approval}) · evidence state: {U(i.evidence_state)} · impact {i.impact ?? "n/a"} · effort {i.effort ?? "n/a"}</p>
       <p>{U(i.evidence_narrative)}</p>
       <h2>What remains unproven</h2><p>{U(i.unproven)}</p>
-      <h2>Sub-issues</h2>
+      {d.activeQs?.length > 0 && <>
+        <h2>Active questions — implementation {d.period}</h2>
+        <table><thead><tr><th>ID</th><th>Question</th><th>Stage · setting</th><th>Full-test verdict</th><th>Next milestone</th></tr></thead>
+          <tbody>{(d.activeQs as MonthRow[]).map((q) => <tr key={q.code}><td className="code">{q.code}</td><td>{q.title}<div className="small muted">{q.criterion}</div></td>
+            <td>{(d.terms.stages as Term[]).find((x) => x.code === q.stage)?.label}{q.obs?.setting ? ` · ${q.obs.setting}` : ""}</td>
+            <td>{(d.terms.verdicts as Term[]).find((x) => x.code === q.verdict)?.label}{q.openCondition ? " — OPEN CONDITION" : ""}</td><td className="small">{q.obs?.next_milestone}</td></tr>)}</tbody></table>
+      </>}
+      <h2>Historical sub-issues (27 Nov baseline, taxonomy v02)</h2>
       <table><thead><tr><th>ID</th><th>Question</th><th>Validation test</th><th>Readiness</th><th>Maturity / evidence / regulatory</th></tr></thead>
         <tbody>{d.subIssues.map((s: R) => <tr key={s.code}><td className="code">{s.code}</td><td>{s.title}</td><td className="small">{s.success_criterion}</td><td>{label(v, "readiness", s.readiness)}</td>
           <td className="small">{label(v, "maturity", s.maturity)}; {labels(v, "evidence_quality", s.evidence_quality)}; {label(v, "regulatory_status", s.regulatory_status)}</td></tr>)}</tbody></table>
@@ -78,13 +85,21 @@ function Executive({ d, v }: { d: R; v: VocabMap }) {
           return <tr key={c}><th>{c}</th>{states.map((s) => <td key={s.code} className="num">{its.filter((i) => i.readiness === s.code).length}</td>)}<td className="num">{its.length}</td></tr>;
         })}</tbody></table>
       <p className="small muted">Counts of distinct issue IDs. No compliance percentage is computed.</p>
-      {d.charts && <>
-        <p className="story">{storyLines(d.charts as ChartData).readiness}</p>
-        <ReadinessByCommunity d={d.charts as ChartData} v={v} link={false} />
-        <h3>Detailed investigation questions</h3>
-        <p className="story">{storyLines(d.charts as ChartData).sub}</p>
-        <SubIssueReadiness d={d.charts as ChartData} v={v} link={false} />
-      </>}
+      {d.month && (() => {
+        const mv = d.month as MonthView; const tt = d.terms as { stages: Term[]; verdicts: Term[] };
+        const st = monthStory(mv, (c) => tt.stages.find((x) => x.code === c)?.label ?? c);
+        return <>
+          <h2>Implementation by sub-issue — {mv.period}</h2>
+          <p className="story">{st.map}</p>
+          <ImplementationMap v={mv} t={tt} link={false} />
+          <h3>By lead community</h3>
+          <StageByCommunity v={mv} t={tt} />
+          <h3>Route unresolved versus open condition</h3>
+          <p className="story">{st.gaps}</p>
+          <GapsChart v={mv} t={tt} />
+          <p className="small">{st.fieldwork}</p>
+        </>;
+      })()}
       <h2>Issues</h2>
       <table><thead><tr><th>ID</th><th>Issue</th><th>Readiness</th><th className="num">Impact</th><th className="num">Effort</th><th>Critical gap</th></tr></thead>
         <tbody>{(d.issues as R[]).map((i) => <tr key={i.code}><td className="code">{i.code}</td><td>{i.title}</td><td>{label(v, "readiness", i.readiness)}</td><td className="num">{i.impact ?? "n/a"}</td><td className="num">{i.effort ?? "n/a"}</td><td className="small">{i.unproven}</td></tr>)}</tbody></table>

@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const NAV: [string, string][] = [
   ["/", "Dashboard"], ["/issues", "Issues"], ["/communities", "Communities"], ["/solutions", "Solutions"],
   ["/pilots", "Pilots"], ["/regulations", "Regulations"], ["/evidence", "Evidence"], ["/organisations", "Organisations"],
-  ["/actions", "Actions"], ["/review", "Review"], ["/charts", "Charts"], ["/reports", "Reports"],
+  ["/monthly", "Monthly review"], ["/charts", "Charts"], ["/actions", "Actions"], ["/review", "Review"], ["/reports", "Reports"],
 ];
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

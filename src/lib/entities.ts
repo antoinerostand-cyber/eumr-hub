@@ -57,7 +57,7 @@ export const ENTITIES: Record<string, EntitySpec> = {
     ],
   },
   sub_issue: {
-    type: "sub_issue", table: "sub_issues", label: "Sub-issue", code: "sub_issue", titleField: "title", path: (c) => `/sub-issues/${c}`,
+    type: "sub_issue", table: "sub_issues", label: "Question", code: "sub_issue", titleField: "title", path: (c) => `/questions/${c}`,
     fields: [
       { name: "parent_issue_id", label: "Parent issue", kind: "issue", required: true, createOnly: true },
       T("title", "Question / title", { required: true }),

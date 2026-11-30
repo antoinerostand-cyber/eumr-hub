@@ -1,4 +1,28 @@
-# Handover — Phase A (private working prototype)
+# Handover — Phase A (private working prototype) + v04 monthly tracking
+
+## v04 update (monthly implementation tracker) — status 2026-11-30
+
+| v04 requirement | Status |
+|---|---|
+| Import by sheet name / header name (no fixed header row), raw fields only, cached reference values used for reconciliation only | Done |
+| 66 active questions (3 per issue), 69 legacy questions mapped once via the crosswalk, links preserved through aliases | Done — `docs/v04-migration-report.md` |
+| Stored taxonomy version; migration applied once; repeat import idempotent; later curator edits preserved | Done |
+| Stage dictionary (G/D/S/P/U/R/X, exact labels and colours) and independent full-test verdict (NA/N1/A2/T3/D4/E5, `NA` as text), merge rule | Done |
+| Monthly revisit: open month, queue with last month’s milestone, review form (no new evidence / event / editorial), close with coverage, dated corrections | Done (`/monthly`) |
+| Comparison: No review · First observation · Stage changed · Milestone update · No change recorded; editorial flagged separately; no carry-forward | Done |
+| Five charts + narrative + PDF + CSV/XLSX from one calculation (`src/lib/monthly.ts`) | Done (`/charts`, `/export/month`) |
+| Default view = latest closed month; reviewers may pick a draft month | Done |
+| Restricted observations not inferable from X cells or movement | Done (tested) |
+
+Tests: `npm test` → 4 files, **79 passed** (incl. 18 v04 acceptance tests); `npm run test:e2e` → **13 passed**.
+Walkthrough screenshots: `docs/screenshots/v04-*.png` (December images come from the **test database** with synthetic records).
+
+Known v04 limitations: distinct pilots are counted by setting (no curated observation→pilot link yet); role map is a
+static 27 Nov baseline; per-component verdict editing exists for merged questions but component criteria are read
+from the legacy questions; a correction can only amend an existing record of a closed month.
+
+---
+
 
 Status at 2026-11-27. Local only: nothing deployed, no external or paid service, no AI, no e-mail.
 

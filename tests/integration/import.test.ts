@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runImport } from "../../src/importer/apply";
-import { WORKBOOK } from "../setup/testdb";
+import { WORKBOOK, WORKBOOK_V04 } from "../setup/testdb";
 import { readWorkbook } from "../../src/importer/read";
 import { EXPECTED_HEADERS } from "../../src/importer/plan";
 import { splitList } from "../../src/importer/parse";
@@ -11,7 +11,8 @@ const count = (table: string) => owner(async (c) => Number((await c.query(`selec
 describe("workbook import (actual data)", () => {
   it("reproduces the baseline counts", async () => {
     expect(await count("issues")).toBe(22);
-    expect(await count("sub_issues")).toBe(69);
+    const ver = await owner((c) => c.query(`select taxonomy_version v, count(*)::int n from app.sub_issues group by 1 order by 1`));
+    expect(ver.rows).toEqual([{ v: "v02", n: 69 }, { v: "v03", n: 66 }]);
     expect(await count("communities")).toBe(4);
     expect(await count("stakeholder_assignments")).toBe(110);
     expect(await count("organisations")).toBe(22);
@@ -46,7 +47,7 @@ describe("workbook import (actual data)", () => {
     expect(orig.rows[0].candidate_text).toBe("EU importers; traders");
     const fuzzy = await owner((c) => c.query(`select m.matched_text, o.name from app.stakeholder_assignment_organisations m join app.organisations o on o.id = m.organisation_id where m.matched_text <> o.name`));
     expect(fuzzy.rowCount).toBe(0);
-    // every issue's linked sources equal the workbook's "Source IDs" cell, exactly
+    // every issue's source IDs in the v1 register are linked (later refreshes never delete links; A01 removed upstream is flagged, not dropped)
     const wb = await readWorkbook(WORKBOOK, EXPECTED_HEADERS);
     const db = await owner((c) => c.query(`select i.code, string_agg(s.code, ',' order by s.code) as codes from app.issue_sources l
       join app.issues i on i.id = l.issue_id join app.sources s on s.id = l.source_id group by i.code`));
@@ -56,14 +57,15 @@ describe("workbook import (actual data)", () => {
       expect(got[String(row.values["Issue ID"])]).toBe(expected);
     }
     const pairs = wb.sheets.get("Sub Issues")!.rows.reduce((a, r) => a + new Set(splitList(String(r.values["Source IDs (context)"]))).size, 0);
-    expect(await count("sub_issue_sources")).toBe(pairs);
+    const legacyLinks = await owner((c) => c.query(`select count(*)::int n from app.sub_issue_sources l join app.sub_issues s on s.id = l.sub_issue_id where s.taxonomy_version = 'v02'`));
+    expect(legacyLinks.rows[0].n).toBe(pairs);
   });
 
   it("seeds records private/draft with provenance and the SOL-001 pilot without invented outcomes", async () => {
     const env = await owner((c) => c.query(`select distinct access_level, review_status, publication_state from app.records where import_key is not null`));
     expect(env.rows).toEqual([{ access_level: "internal", review_status: "draft", publication_state: "not_proposed" }]);
     const prov = await owner((c) => c.query(`select r.source_sheet, r.source_row from app.issues i join app.records r on r.id = i.id where i.code = '03'`));
-    expect(prov.rows[0]).toEqual({ source_sheet: "Issue Register", source_row: 7 });
+    expect(prov.rows[0]).toEqual({ source_sheet: "Issue Register", source_row: 4 }); // v04 sheet: header on row 1
     const p = await owner((c) => c.query(`select * from app.pilots`));
     expect(p.rowCount).toBe(1);
     expect(p.rows[0]).toMatchObject({ results_status: "not_reported", regulatory_status: "validation_sought", environmental_effect: "unknown", maturity: "m3" });
@@ -74,7 +76,7 @@ describe("workbook import (actual data)", () => {
   });
 
   it("is idempotent and never overwrites later platform edits", async () => {
-    const again = await runImport({ file: WORKBOOK, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
+    const again = await runImport({ file: WORKBOOK_V04, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
     const changed = Object.values(again.perType).reduce((a, v) => a + v.inserted + v.updated + v.conflicts, 0);
     expect(changed).toBe(0);
     expect(await count("issues")).toBe(22);
@@ -82,7 +84,7 @@ describe("workbook import (actual data)", () => {
     // a researcher edits #05; the import must keep the edit and report a conflict when the source differs
     await as(U.researcher, (db) => db.query(`update app.issues set next_test = 'Edited in platform' where code = '05'`));
     await owner((c) => c.query(`update app.records set import_hash = 'stale' where record_type = 'issues' and import_key = '05'`));
-    const third = await runImport({ file: WORKBOOK, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
+    const third = await runImport({ file: WORKBOOK_V04, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
     expect(third.perType.issues.conflicts).toBe(1);
     expect(third.log.some((l) => l.code === "local_edit_preserved" && l.key === "05")).toBe(true);
     const v = await owner((c) => c.query(`select next_test from app.issues where code = '05'`));
@@ -92,6 +94,7 @@ describe("workbook import (actual data)", () => {
   it("rejects values outside the controlled vocabularies (database-enforced)", async () => {
     await expect(as(U.researcher, (db) => db.query(`update app.issues set readiness = 'compliant' where code = '22'`))).rejects.toThrow(/not in vocabulary "readiness"/);
     await expect(as(U.researcher, (db) => db.query(`update app.sub_issues set evidence_quality = '{rumour}' where code = '22.01'`))).rejects.toThrow(/not in vocabulary "evidence_quality"/);
+    await expect(as(U.researcher, (db) => db.query(`update app.sub_issues set full_test_code = 'Z9' where code = '22.01' and taxonomy_version = 'v03'`))).rejects.toThrow(/not in vocabulary "full_test"/);
   });
 
   it("keeps a batch log with checksum, restricted to the importing team", async () => {

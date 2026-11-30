@@ -1,6 +1,6 @@
 # Data dictionary
 
-Generated from the live schema (migrations 001–005). Every table in `app` except identity/staging tables has `id` = its record envelope in `app.records` (permissions, review status, provenance). `fts` generated search columns are omitted. Controlled-vocabulary columns are validated by `app.check_vocab()` triggers against `app.vocab_terms`; see `/about` in the app for labels and definitions.
+Generated from the live schema (migrations 001–011). Every table in `app` except identity/staging/configuration tables has `id` = its record envelope in `app.records`. `fts` search columns omitted. Vocabulary columns are validated by `app.check_vocab()` triggers against `app.vocab_terms` (stages `impl_stage`, verdicts `full_test`, …). Sub-issues carry `taxonomy_version` (v02 legacy, v03 active).
 
 ## `app.assessments`
 
@@ -282,6 +282,35 @@ Generated from the live schema (migrations 001–005). Every table in `app` exce
 | jurisdictions | ARRAY(_text) | no | '{}'::text[] |
 | assessment_status | text | yes |  |
 | investigation_priority | text | yes |  |
+| baseline_update | text | yes |  |
+| review_state_text | text | yes |  |
+
+## `app.observations`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| period | text | no |  |
+| sub_issue_id | uuid | no |  |
+| impl_code | text | no |  |
+| setting | text | yes |  |
+| observed_milestone | text | yes |  |
+| next_milestone | text | yes |  |
+| full_test_code | text | no | 'NA'::text |
+| component_verdicts | jsonb | yes |  |
+| evidence_basis | text | yes |  |
+| regulatory_status_text | text | yes |  |
+| sources | text | yes |  |
+| review_date | date | yes |  |
+| movement_note | text | yes |  |
+| change_kind | text | no |  |
+| event_date | date | yes |  |
+| owner_text | text | yes |  |
+| owner_user_id | uuid | yes |  |
+| reviewer_id | uuid | yes |  |
+| corrects_id | uuid | yes |  |
+| correction_reason | text | yes |  |
+| is_current | boolean | no | true |
 
 ## `app.organisation_aliases`
 
@@ -531,6 +560,18 @@ Generated from the live schema (migrations 001–005). Every table in `app` exce
 | coverage_status | text | no | 'unreviewed'::text |
 | rationale | text | yes |  |
 
+## `app.review_months`
+
+| column | type | null | default |
+|---|---|---|---|
+| period | text | no |  |
+| status | text | no | 'draft'::text |
+| note | text | yes |  |
+| opened_by | uuid | yes |  |
+| opened_at | timestamptz | no | now() |
+| closed_by | uuid | yes |  |
+| closed_at | timestamptz | yes |  |
+
 ## `app.revisions`
 
 | column | type | null | default |
@@ -561,6 +602,14 @@ Generated from the live schema (migrations 001–005). Every table in `app` exce
 | created_at | timestamptz | no | now() |
 | expires_at | timestamptz | no |  |
 | last_seen_at | timestamptz | no | now() |
+
+## `app.settings`
+
+| column | type | null | default |
+|---|---|---|---|
+| key | text | no |  |
+| value | text | no |  |
+| updated_at | timestamptz | no | now() |
 
 ## `app.solution_issue_links`
 
@@ -674,6 +723,19 @@ Generated from the live schema (migrations 001–005). Every table in `app` exce
 | confidence | text | yes |  |
 | follow_up | text | yes |  |
 
+## `app.sub_issue_lineage`
+
+| column | type | null | default |
+|---|---|---|---|
+| id | uuid | no |  |
+| legacy_sub_issue_id | uuid | no |  |
+| active_sub_issue_id | uuid | no |  |
+| label_27nov | text | yes |  |
+| first_review | text | yes |  |
+| final_code | text | yes |  |
+| reasoning | text | yes |  |
+| sources | text | yes |  |
+
 ## `app.sub_issue_sources`
 
 | column | type | null | default |
@@ -702,6 +764,14 @@ Generated from the live schema (migrations 001–005). Every table in `app` exce
 | assessment_basis | text | yes |  |
 | assessment_status | text | yes |  |
 | proposed_next_action | text | yes |  |
+| taxonomy_version | text | no | app.active_taxonomy() |
+| full_test_code | text | yes |  |
+| evidence_basis | text | yes |  |
+| regulatory_status_text | text | yes |  |
+| assessment_text | text | yes |  |
+| source_urls | text | yes |  |
+| legacy_ids_raw | text | yes |  |
+| review_date | date | yes |  |
 
 ## `app.user_credentials`
 
@@ -742,6 +812,8 @@ Generated from the live schema (migrations 001–005). Every table in `app` exce
 | definition | text | yes |  |
 | sort_order | integer | no | 0 |
 | active | boolean | no | true |
+| fill | text | yes |  |
+| text_color | text | yes |  |
 
 ## `pub.release_items`
 

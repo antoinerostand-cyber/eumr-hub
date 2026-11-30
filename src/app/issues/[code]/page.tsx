@@ -9,6 +9,7 @@ import { safeUrl } from "@/lib/markdown";
 import { Empty, Flash, fmtDate, Readiness, Text, VBadge, VList, type SP } from "@/components/ui";
 import { LinkForm, RecordPanel, Unlink } from "@/components/forms";
 import { addLink, createChallenge } from "@/server/actions";
+import { monthView, resolveMonth, stageTerms } from "@/lib/monthly";
 
 export default async function IssuePage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -21,10 +22,15 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
       issueDetail(db, issue.id), recordMeta(db, issue.id), loadVocab(db),
       Promise.all(["source", "solution", "issue", "community", "precedent", "pilot"].map((k) => options(db, k))),
     ]);
-    return { issue, detail, meta, v, opt: { source: opt[0], solution: opt[1], issue: opt[2], community: opt[3], precedent: opt[4], pilot: opt[5] } };
+    const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
+    const mv = m.period ? await monthView(db, m.period) : null;
+    return { issue, detail, meta, v, mv, terms: await stageTerms(db), opt: { source: opt[0], solution: opt[1], issue: opt[2], community: opt[3], precedent: opt[4], pilot: opt[5] } };
   });
   if (!data) notFound(); // identical response for "missing" and "not authorised"
-  const { issue: i, detail: d, meta, v, opt } = data;
+  const { issue: i, detail: d, meta, v, opt, mv, terms } = data;
+  const activeQs = mv ? mv.rows.filter((r) => r.parent === i.code) : [];
+  const stLabel = (c: string) => terms.stages.find((x) => x.code === c);
+  const vLabel = (c: string) => terms.verdicts.find((x) => x.code === c)?.label ?? c;
   const here = `/issues/${i.code}`;
   const canEdit = Number(meta?.my_level) >= 2;
   const roleOrder = (v.get("stakeholder_role") ?? []).map((t) => t.code);
@@ -32,7 +38,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
     <>
       <p className="small"><Link href="/issues">Issues</Link> / {i.community}</p>
       <h1><span className="code">#{i.code}</span> {i.title}</h1>
-      <p className="lede"><Readiness v={v} code={i.readiness} approval={i.readiness_approval} /> · Lead community: <Link href={`/communities/${i.community_code}`}>{i.community}</Link>
+      <p className="lede">27 Nov baseline readiness: <Readiness v={v} code={i.readiness} approval={i.readiness_approval} /> · Lead community: <Link href={`/communities/${i.community_code}`}>{i.community}</Link>
         {d.contributing.length > 0 && <> · Contributing: {d.contributing.map((c) => c.name).join(", ")}</>}
         {" "}· Impact {i.impact ?? "n/a"} · Effort {i.effort ?? "n/a"}</p>
       <Flash sp={sp} />
@@ -41,7 +47,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
         {canCreate(user) && <Link className="btn secondary" href={`/new/evidence?issue=${i.code}`}>Contribute evidence</Link>}
         {canCreate(user) && <Link className="btn secondary" href={`/new/solution?issue=${i.code}`}>Propose solution</Link>}
         {canCreate(user) && <Link className="btn secondary" href={`/new/action?issue=${i.code}`}>Add investigation action</Link>}
-        {canCreate(user) && <Link className="btn secondary" href={`/new/sub_issue?issue=${i.code}`}>Add sub-issue</Link>}
+        {user.roles.includes("coordinator") && <Link className="btn secondary" href={`/new/sub_issue?issue=${i.code}`}>Propose new question</Link>}
         <Link className="btn secondary" href={`/reports/issue/${i.code}`}>Generate issue brief</Link>
         <a className="btn secondary" href="#challenge">Challenge assessment</a>
       </div>
@@ -71,15 +77,31 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
         <div style={{ width: 340 }}><RecordPanel meta={meta} v={v} returnTo={here} /></div>
       </div>
 
-      <h2>Sub-issues and validation criteria ({d.subIssues.length})</h2>
-      <div className="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Question</th><th>Validation test / success criterion</th><th>Readiness</th><th>Maturity</th><th>Evidence</th><th>Regulatory</th><th>Basis / limits</th></tr></thead>
-        <tbody>{d.subIssues.map((s) => (
-          <tr key={s.id}><td className="code"><Link href={`/sub-issues/${s.code}`}>{s.code}</Link></td><td>{s.title}</td><td className="small">{s.success_criterion}</td>
-            <td><Readiness v={v} code={s.readiness} /></td><td><VBadge v={v} vocab="maturity" code={s.maturity} /></td><td className="small"><VList v={v} vocab="evidence_quality" codes={s.evidence_quality} /></td>
-            <td><VBadge v={v} vocab="regulatory_status" code={s.regulatory_status} /></td><td className="small">{s.assessment_basis}</td></tr>
-        ))}</tbody>
-      </table></div>
+      <h2>Active questions — implementation {mv?.period ?? ""} ({activeQs.length})</h2>
+      {activeQs.length ? (
+        <div className="table-wrap"><table>
+          <thead><tr><th>ID</th><th>Question and success criterion</th><th>Stage · setting</th><th>Full-test verdict</th><th>Next milestone</th><th>vs {mv?.prevPeriod}</th></tr></thead>
+          <tbody>{activeQs.map((q) => { const s2 = stLabel(q.stage); return (
+            <tr key={q.code}><td className="code"><Link href={`/questions/${q.code}?month=${mv!.period}`}>{q.code}</Link></td>
+              <td>{q.title}<div className="small muted">{q.criterion}</div></td>
+              <td><span className="badge stage" style={{ background: s2?.fill, color: s2?.text }}>{q.stage} · {s2?.label}</span>{q.obs?.setting && <div className="small">{q.obs.setting}</div>}</td>
+              <td>{vLabel(q.verdict)}{q.openCondition && <> <span className="flag-open">OPEN CONDITION</span></>}</td>
+              <td className="small">{q.obs?.next_milestone}</td><td className="small">{q.comparison}</td></tr>); })}</tbody>
+        </table></div>
+      ) : <Empty>No active question visible.</Empty>}
+
+      <details>
+        <summary>Historical questions — 27 Nov baseline, taxonomy v02 ({d.subIssues.length})</summary>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Legacy ID</th><th>Question</th><th>Now part of</th><th>27 Nov readiness</th><th>Maturity</th><th>Evidence</th><th>Basis / limits</th></tr></thead>
+          <tbody>{d.subIssues.map((s) => (
+            <tr key={s.id}><td className="code"><Link href={`/sub-issues/${s.code}`}>{s.code}</Link></td><td>{s.title}</td>
+              <td>{(s.successors as { code: string }[] | null)?.map((x) => <Link key={x.code} href={`/questions/${x.code}`}>{x.code}</Link>) ?? <span className="unknown">not mapped</span>}</td>
+              <td><Readiness v={v} code={s.readiness} /></td><td><VBadge v={v} vocab="maturity" code={s.maturity} /></td><td className="small"><VList v={v} vocab="evidence_quality" codes={s.evidence_quality} /></td>
+              <td className="small">{s.assessment_basis}</td></tr>
+          ))}</tbody>
+        </table></div>
+      </details>
 
       <h2>Candidate solutions and research leads ({d.solutions.length})</h2>
       <p className="small muted">Coverage is recorded per link; a tag does not imply full coverage. Imported tags remain “Not assessed” until reviewed. No vendor recommendation or endorsement is implied.</p>

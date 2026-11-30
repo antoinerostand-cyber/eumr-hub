@@ -4,11 +4,13 @@ import { withUser, type Db } from "@/lib/db";
 import { toCsv, toXlsx } from "@/lib/csv";
 import { listActions, listEvidence, listIssues, listOrganisations, listPrecedents, listSolutions, listSources, subIssuesFor } from "@/lib/queries";
 import { label, labels, loadVocab, type VocabMap } from "@/lib/vocab";
+import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
 
 type Out = { headers: string[]; rows: unknown[][] };
 type Builder = (db: Db, f: Record<string, string>, v: VocabMap) => Promise<Out>;
 
 const VIEWS: Record<string, Builder> = {
+  month: async () => ({ headers: [], rows: [] }), // handled by the shared monthly calculation below
   issues: async (db, f, v) => {
     const rows = await listIssues(db, f);
     return {
@@ -73,6 +75,32 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ view
   for (const [k, val] of sp.entries()) if (k !== "format" && val) f[k] = val.slice(0, 200);
   const out = await withUser(user.id, async (db) => {
     const v = await loadVocab(db);
+    if (view === "month") {
+      // same calculation path as the charts, narrative and PDF
+      const m = await resolveMonth(db, f.month, user.roles);
+      if (!m.period) return { headers: ["No review month available"], rows: [], preamble: [] as string[] };
+      const mv = await monthView(db, m.period);
+      const t = await stageTerms(db);
+      const sl = (c: string) => t.stages.find((x) => x.code === c)?.label ?? c;
+      const vl = (c: string) => t.verdicts.find((x) => x.code === c)?.label ?? c;
+      const st = monthStory(mv, sl);
+      await db.query("select app.log_event('export', 'month', null, jsonb_build_object('period', $1::text, 'rows', $2::int))", [mv.period, mv.rows.length]);
+      return {
+        headers: ["Period", "Sub-issue ID", "Issue ID", "Lead community", "Question", "Success criterion", "Stage code", "Implementation stage", "Setting",
+          "Observed milestone", "Next milestone", "Full-test code", "Full-test verdict", "Open condition", "Component verdicts", "Previous period", "Previous stage",
+          "Comparison", "Editorial", "Change kind", "Event date", "Movement note", "Evidence basis", "Regulatory status", "Sources", "Review date", "Owner"],
+        rows: mv.rows.map((r) => [mv.period, r.code, r.parent, r.community, r.title, r.criterion, r.stage, sl(r.stage), r.obs?.setting, r.obs?.observed_milestone,
+          r.obs?.next_milestone, r.verdict, vl(r.verdict), r.openCondition ? "yes" : "no", r.obs?.component_verdicts ? JSON.stringify(r.obs.component_verdicts) : "",
+          mv.prevPeriod, r.prev ? r.prev.impl_code : "", r.comparison, r.editorial ? "yes" : "no", r.obs?.change_kind ?? "", r.obs?.event_date ?? "", r.obs?.movement_note,
+          r.obs?.evidence_basis, r.obs?.regulatory_status_text, r.obs?.sources, r.obs?.review_date, r.obs?.owner_name ?? r.obs?.owner_text ?? ""]),
+        preamble: [
+          `Period ${mv.period}${mv.status === "draft" ? " (DRAFT)" : ""}; compared with ${mv.prevPeriod}${mv.prevStatus ? "" : " (no review on record)"}. Coverage: ${mv.assessed}/${mv.total} active questions assessed.`,
+          `Stages: ${t.stages.map((s) => `${s.code} ${s.label} ${mv.stageCounts[s.code] ?? 0}`).join(" · ")}`,
+          `Full-test verdicts: ${t.verdicts.map((x) => `${x.code} ${x.label} ${mv.verdictCounts[x.code] ?? 0}`).join(" · ")}`,
+          st.gaps, st.fieldwork,
+        ],
+      };
+    }
     const o = await builder(db, f, v);
     await db.query("select app.log_event('export', $1, null, jsonb_build_object('rows', $2::int, 'format', $3::text))", [view, o.rows.length, format]);
     return o;
@@ -80,6 +108,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ view
   const stamp = new Date().toISOString();
   const preamble = [
     `EUMR Implementation Knowledge Hub – ${view} export (CONFIDENTIAL – authorised internal use only)`,
+    ...((out as { preamble?: string[] }).preamble ?? []),
     `Generated ${stamp} for ${user.displayName}. Contains only records this user is authorised to read.`,
     `Filters: ${Object.entries(f).map(([k, val]) => `${k}=${val}`).join("; ") || "none"}`,
     "Provisional working assessment; not a legal compliance determination.",

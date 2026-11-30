@@ -16,6 +16,14 @@
 | D12 | Readiness changes require a rationale and create an assessment history entry | Free edits | Parent readiness stays an explicit judgement | Adopted |
 | D13 | Reports rendered as print-ready HTML (browser print-to-PDF); snapshots stored as JSON | Server PDF/DOCX now | DOCX/PDF generation deferred to next iteration | Adopted (Phase A) |
 | D14 | No AI, no external calls, no e-mail; invitation links shown to the admin | E-mail provider | Nothing leaves the machine | Adopted |
+| D15 | v04: both taxonomies live in one table (`taxonomy_version` v02 legacy / v03 active), linked by `sub_issue_lineage` | Rewrite links onto new rows | Existing evidence, links and history stay on their original question and are surfaced on the successor as aliases; nothing is moved or lost | Adopted |
+| D16 | Version-aware URLs: `/questions/<code>` = active, `/sub-issues/<code>` = historical (old bookmarks) with a successor banner | Single route | An old link to 07.03 lands on the right historical question | Adopted |
+| D17 | One observation per active question per month; closed months frozen by a database trigger; corrections are new linked rows | Editable history | Prior reports stay reproducible; amendments are dated and attributed | Adopted |
+| D18 | Comparison computed (not stored) from the stored observations of the month and of the immediately preceding calendar month | Stored movement field | One calculation path for screen, narrative, PDF and exports; no carry-forward | Adopted |
+| D19 | Hidden observations behave exactly like missing ones (“No review”) | Show a lock badge | A restricted assessment cannot be inferred from an X cell or a movement badge | Adopted |
+| D20 | “Distinct pilots” in fieldwork counted by distinct setting | Link each observation to a pilot record | Honest separation of questions vs pilots with the data available; a curated observation→pilot link can be added later | Adopted (provisional) |
+| D21 | v04 Chart 1 shows the stage label and setting in each cell, as the addendum requires | Colour-only cells (earlier user preference) | The addendum takes precedence | Adopted |
+| D22 | Owner-session check uses the login role (`session_user`); trusted owner functions are recognised separately | `current_user` | Fixes a bypass of the closed-month guard found by the v04 tests | Adopted (migrations 010–011) |
 
 ## Open institutional decisions (brief §15) — defaults applied: private, provisional, no publication
 

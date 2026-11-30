@@ -28,12 +28,15 @@ test("anonymous access is blocked; public pages disabled by default", async ({ p
   await expect(page.locator(".flash.err")).toContainText("Sign-in failed");
 });
 
-test("dashboard reproduces readiness distribution from data", async ({ page }) => {
+test("dashboard defaults to the latest closed month and keeps the 27 Nov baseline as history", async ({ page }) => {
   await login(page, "researcher@example.org");
+  await expect(page.locator("h2").first()).toContainText("Implementation stage — 2026-11");
+  await expect(page.locator(".story").first()).toContainText("66 of 66 active questions reviewed");
+  await expect(page.locator("main")).toContainText("Issue readiness — 27 Nov baseline (historical)");
   const total = page.locator("tbody tr").filter({ has: page.locator("th", { hasText: /^Total$/ }) });
   await expect(total.locator("td")).toHaveText(["2", "18", "1", "1", "0", "22"]);
   await expect(page.locator(".grid4")).toContainText("22");
-  await expect(page.locator(".grid4")).toContainText("69");
+  await expect(page.locator(".grid4")).toContainText("66");
   await expect(page.locator(".grid4")).toContainText("110");
   await page.getByRole("link", { name: "Commercial & Supply Chain", exact: true }).click();
   await expect(page.locator("h1")).toHaveText("Commercial & Supply Chain");
@@ -208,21 +211,89 @@ test("accessibility and mobile sanity", async ({ browser }) => {
   await ctx.close();
 });
 
-test("charts page tells the data story and respects permissions", async ({ page }) => {
+test("v04 charts: November baseline, five charts, export agrees with the screen", async ({ page }) => {
   await login(page, "coordinator@example.org");
   await page.goto("/charts");
   await expect(page.locator(".chart-section h2")).toHaveCount(6); // 5 charts + notes
-  await expect(page.locator(".key-messages li")).toHaveCount(5);
-  await expect(page.locator(".key-messages")).toContainText("Every actor family is in the same position");
-  await expect(page.locator(".key-messages")).toContainText("sub-questions (36%) have no documented route yet");
-  await expect(page.locator(".chart-section").first()).toContainText("independently checked");
-  await expect(page.locator("svg a[href='/sub-issues/07.04']")).toHaveCount(1);
-  await page.goto("/charts?c=1");
-  await expect(page.locator(".chart-section h2")).toHaveCount(2);
+  await expect(page.locator(".chart-section h2").first()).toContainText("EUMR implementation by sub-issue — 2026-11");
+  // chart 1 cell for 07.02: exact stage label, setting and open condition; keyboard-focusable link to the detail
+  const cell = page.locator("svg a[href='/questions/07.02?month=2026-11']");
+  await expect(cell).toContainText("Procedure specified · Accreditation");
+  await expect(cell).toContainText("OPEN CONDITION");
+  await cell.focus();
+  await expect(cell).toBeFocused();
+  await expect(page.locator(".gaps")).toContainText("2Route unresolved");
+  await expect(page.locator(".gaps")).toContainText("3Open condition");
+  await expect(page.locator(".key-messages")).toContainText("must not be added");
+  await expect(page.locator(".key-messages")).toContainText("2 distinct setting(s): LNG cargo (01.01, 02.03, 03.01); Alberta retrofit (20.01)");
+  const csv = await (await page.request.get("/export/month?month=2026-11&format=csv")).text();
+  expect(csv).toContain("Stages: G Route unresolved 2 · D Design proposed 14 · S Procedure specified 31 · P Fieldwork in progress 4 · U Used in a named setting 15 · R Routine across target scope 0 · X Not assessed 0");
+  expect(csv).toContain("Full-test verdicts: NA Not assessed 0 · N1 No route documented 3 · A2 Approach identified 56 · T3 Under test 3 · D4 Demonstrated in a defined case 4 · E5 Established for the defined scope 0");
+  expect(csv).toMatch(/2026-11,07\.02,07,Measurement & Verification,[\s\S]*?,S,Procedure specified,Accreditation,[\s\S]*?,N1,No route documented,yes,/);
+  expect(csv).toContain("Test scope for non-EU production regions"); // merged criterion keeps both component tests
   const pdf = await page.pdf({ format: "A4", printBackground: true });
   expect(pdf.byteLength).toBeGreaterThan(10_000);
   await logout(page);
   await login(page, "contributor.b@example.org");
   await page.goto("/charts");
-  await expect(page.locator(".story").first()).toContainText("of 0 issues");
+  await expect(page.locator(".story").first()).toContainText("0 of 0 active questions reviewed");
+});
+
+test("migration: an old link to 07.03 resolves in its own taxonomy; current 07.02 shows S and N1", async ({ page }) => {
+  await login(page, "researcher@example.org");
+  await page.goto("/sub-issues/07.03");
+  await expect(page.locator("h1")).toContainText("Cross-border recognition and oversight");
+  await expect(page.locator(".notice")).toContainText("taxonomy v02");
+  await page.locator(".notice a").click();
+  await expect(page).toHaveURL(/\/questions\/07\.02/);
+  await expect(page.locator("main")).toContainText("S · Procedure specified");
+  await expect(page.locator("main")).toContainText("N1 · No route documented");
+  await expect(page.locator("main")).toContainText("EV-8001"); // linked before the migration, shown via the legacy alias
+  await page.goto("/questions/07.03");
+  await expect(page.locator("h1")).toContainText("Verification statement and acceptance");
+});
+
+test("monthly revisit: open, review against last month's milestone, close with visible coverage", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.goto("/monthly");
+  await page.fill("input[name=period]", "2026-12");
+  await page.click("button:has-text('Open month')");
+  await expect(page).toHaveURL(/\/monthly\/2026-12$/);
+  await expect(page.locator("main")).toContainText("0 reviewed · 66 outstanding");
+  // copy last month into the draft: prefilled, but not yet reviewed
+  await page.goto("/monthly/2026-12/01.03?copy=1");
+  await expect(page.locator("main")).toContainText("Review a submission identifying the unknown share");
+  await page.goto("/monthly/2026-12");
+  await expect(page.locator("main")).toContainText("0 reviewed · 66 outstanding");
+  await page.goto("/monthly/2026-12/01.03?copy=1");
+  await page.check("input[value=no_new_evidence]");
+  await page.click("button:has-text('Save review')");
+  await expect(page).toHaveURL(/\/monthly\/2026-12\?saved=01\.03/);
+  await expect(page.locator("main")).toContainText("1 reviewed · 65 outstanding");
+  await expect(page.locator("tr", { hasText: "01.03" })).toContainText("No change recorded");
+  // a new event needs a date and a source
+  await page.goto("/monthly/2026-12/01.01?copy=1");
+  await page.check("input[value=event]");
+  await page.selectOption("#impl", "U");
+  await page.fill("#src", "");
+  await page.click("button:has-text('Save review')");
+  await expect(page.locator(".flash.err")).toContainText("date, a source");
+  await page.check("input[value=event]");
+  await page.selectOption("#impl", "U");
+  await page.fill("#ed", "2026-12-12");
+  await page.fill("#src", "https://example.org/synthetic-e2e");
+  await page.fill("#mn", "SYNTHETIC e2e: ledger inspected");
+  await page.click("button:has-text('Save review')");
+  await expect(page.locator("tr", { hasText: "01.01" })).toContainText("Stage changed");
+  // close with partial coverage
+  await page.click("button:has-text('Close month')");
+  await expect(page.locator(".flash.err")).toContainText("Only 2/66 questions reviewed");
+  await page.check("input[name=confirm_partial]");
+  await page.click("button:has-text('Close month')");
+  await expect(page.locator(".flash.ok")).toContainText("Month closed");
+  await page.goto("/charts?month=2026-12");
+  await expect(page.locator(".story").first()).toContainText("2 of 66 active questions reviewed (64 not assessed)");
+  await expect(page.locator("svg a[href='/questions/02.02?month=2026-12']")).toContainText("Not assessed");
+  await page.goto("/charts?month=2026-11");
+  await expect(page.locator(".story").first()).toContainText("66 of 66 active questions reviewed");
 });

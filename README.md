@@ -55,6 +55,12 @@ npm run import                 # dry-run: counts, differences and review log; no
 npm run import -- --commit     # explicit commit; refuses if any error is found
 ```
 
+v04 monthly tracker (after the v1 import, or on its own): place the tracker workbook in `data/`, then
+
+```bash
+npm run import -- --file data/RP_EUMR_Monthly_Implementation_Tracker_v04_2026-11-30.xlsx --commit
+```
+
 ```bash
 npm run users:demo             # LOCAL demo accounts (synthetic, example.org), password: local-demo-password
 ```
@@ -93,6 +99,7 @@ Latest results: see `docs/handover.md`.
 | File | Content |
 |---|---|
 | `docs/installation-windows.md` | Guide pas à pas pour Windows (`setup-windows.cmd`, `start-windows.cmd`) |
+| `docs/v04-migration-report.md` | v04 migration and November reconciliation |
 | `docs/handover.md` | Implementation summary (P0/P1/P2), test results, walkthrough, limitations, next steps |
 | `docs/architecture.md` | Architecture, schema diagram, request flow, module layout |
 | `docs/data-dictionary.md` | Every table and column (generated from the schema) |

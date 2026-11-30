@@ -4,6 +4,7 @@
  */
 import { classifyEntity, looksLikePersonalNames, norm, parseIssueIds, parsePublicationDate, splitList } from "./parse";
 import type { RawRow, WorkbookData } from "./read";
+import { adaptV04, buildV04Extras, detectProfile, SOURCE_TO_TARGET, type V04Meta } from "./plan_v04";
 
 export type Severity = "info" | "warning" | "error";
 export type LogEntry = { severity: Severity; code: string; message: string; sheet?: string; row?: number; key?: string };
@@ -20,18 +21,36 @@ export type Planned = {
   flags?: { containsPersonalData?: boolean };
 };
 
+/**
+ * Headers used only to LOCATE the header row of each sheet (any row 1–10). Columns are then read by name;
+ * fields whose column is absent are left untouched in the database (never blanked).
+ */
 export const EXPECTED_HEADERS: Record<string, string[]> = {
-  "Issue Register": ["Issue ID", "Issue title", "Lead community", "Definition", "Impact 1–4", "Effort 1–4", "Provisional readiness",
-    "Evidence state", "Evidence and candidate approaches", "What remains unproven", "Next evidence to collect / validation test",
-    "Source IDs", "Assessment scope", "Assessment status", "Investigation priority"],
-  "Sub Issues": ["Sub-issue ID", "Parent ID", "Lead community", "Sub-issue", "Validation test / success criterion", "Provisional readiness",
-    "Solution maturity", "Evidence quality", "Regulatory status", "Potential contributors", "Source IDs (context)", "Assessment basis / limits", "Assessment status"],
-  "Stakeholder Roles": ["Issue ID", "Lead community", "Stakeholder role", "Candidate organisations / groups", "Engagement status", "Contribution / question"],
-  Organisations: ["Organisation / group", "Category", "Relevant communities", "Issue IDs", "Potential contribution", "Engagement status"],
-  "Solutions and Pilots": ["Solution ID", "Organisation / jurisdiction", "Solution / research lead", "Issue IDs", "Type", "Maturity",
-    "Evidence quality", "Regulatory status", "Source IDs", "Evidence gap / next step"],
-  Sources: ["Source ID", "Publication date / edition", "Evidence type", "Source title", "URL / reference", "Scope and limitations", "Review status"],
-  "Readiness Overview": ["Implementation issues"],
+  "Issue Register": ["Issue ID", "Lead community"],
+  "Sub Issues": ["Sub-issue ID"],
+  "Baseline Sub Issues": ["Sub-issue ID", "Parent ID"],
+  "Stakeholder Roles": ["Issue ID", "Stakeholder role"],
+  Organisations: ["Organisation / group"],
+  "Solutions and Pilots": ["Solution ID"],
+  Sources: ["Source ID"],
+  "Readiness Overview": [],
+  "Monthly History": ["Period key (YYYY-MM|ID)"],
+  "Monthly Guide": ["Code", "Label"],
+  "Status Key": ["Code", "Display label"],
+  "Review Crosswalk": ["Legacy ID", "v03 ID"],
+  "Monthly Detail": ["ID", "Stage code"],
+  "Monthly Map": ["Implementation stage", "Questions"],
+  "Coding Handoff": [],
+};
+
+/** Columns that must exist for a sheet to be imported (by profile). */
+export const REQUIRED_COLUMNS: Record<string, string[]> = {
+  "Issue Register": ["Issue ID", "Issue title", "Lead community"],
+  "Sub Issues": ["Sub-issue ID", "Parent ID", "Sub-issue"],
+  "Stakeholder Roles": ["Issue ID", "Stakeholder role", "Candidate organisations / groups"],
+  Organisations: ["Organisation / group"],
+  "Solutions and Pilots": ["Solution ID", "Solution / research lead", "Issue IDs"],
+  Sources: ["Source ID", "Source title", "URL / reference"],
 };
 
 /** Baseline stated in the brief §4 — verified, never forced. */
@@ -43,7 +62,7 @@ export const BASELINE = {
 
 export type Vocab = { mappings: Map<string, Map<string, string>> }; // vocab -> raw -> code
 
-export type PlanResult = { plan: Planned[]; log: LogEntry[]; rawRows: RawRow[]; counts: Record<string, number> };
+export type PlanResult = { plan: Planned[]; log: LogEntry[]; rawRows: RawRow[]; counts: Record<string, number>; profile: "v1" | "v04"; v04?: V04Meta };
 
 /** Interface links stated explicitly in the methodology §2 ("Separate ... "). Provenance recorded on each link. */
 const METHODOLOGY_INTERFACES: [string, string, string][] = [
@@ -55,18 +74,23 @@ const METHODOLOGY_INTERFACES: [string, string, string][] = [
   ["11", "13", "Methodology §2: separate prescribed LDAR (#11) and HSE incident closure (#13)."],
 ];
 
-export function buildPlan(wb: WorkbookData, vocab: Vocab): PlanResult {
+export function buildPlan(wbIn: WorkbookData, vocab: Vocab): PlanResult {
+  const profile = detectProfile(wbIn);
+  const wb = profile === "v04" ? adaptV04(wbIn) : wbIn;
   const log: LogEntry[] = [];
   const plan: Planned[] = [];
   const rawRows: RawRow[] = [];
   const L = (severity: Severity, code: string, message: string, at?: RawRow, key?: string) =>
     log.push({ severity, code, message, sheet: at?.sheet, row: at?.row, key });
 
+  // undefined = column absent from this workbook (field left untouched); null = empty cell
   const str = (r: RawRow, h: string): string | null => {
+    if (!(h in r.values)) return undefined as unknown as null;
     const v = r.values[h];
     return v == null ? null : String(v);
   };
   const map = (vname: string, raw: string | null, at: RawRow, field: string): string | null => {
+    if (raw === undefined) return undefined as unknown as null;
     if (raw == null) return null;
     const code = vocab.mappings.get(vname)?.get(raw.trim());
     if (!code) L("error", "unrecognised_value", `${field}: value "${raw}" is not in vocabulary "${vname}"`, at);
@@ -74,21 +98,25 @@ export function buildPlan(wb: WorkbookData, vocab: Vocab): PlanResult {
   };
 
   for (const n of wb.packageNotes) L("info", "package_normalised", n);
-  // ---------- sheet presence and header checks
-  for (const [name, headers] of Object.entries(EXPECTED_HEADERS)) {
+  L("info", "workbook_profile", profile === "v04" ? "v04 monthly tracker: 66 active questions (Sub Issues), 69 legacy (Baseline Sub Issues), Monthly History observations" : "v1 register: 69 sub-issues");
+  // ---------- sheet presence and header checks (header row located by name, any of rows 1–10)
+  for (const [name, cols] of Object.entries(REQUIRED_COLUMNS)) {
     const s = wb.sheets.get(name);
     if (!s) { L("error", "missing_sheet", `Worksheet "${name}" not found`); continue; }
-    if (s.headerRow === -1) L("error", "missing_headers", `Worksheet "${name}": header row with ${headers.join(", ")} not found`);
-    else if (s.headerRow !== 4 && name !== "Readiness Overview") L("warning", "header_row_moved", `Worksheet "${name}": headers found on row ${s.headerRow}, expected 4`);
+    if (s.headerRow === -1) { L("error", "missing_headers", `Worksheet "${name}": header row not found`); continue; }
+    for (const c of cols) if (!s.headers.includes(c)) L("error", "missing_column", `Worksheet "${name}": required column "${c}" not found`);
   }
-  for (const n of wb.sheetNames) if (!EXPECTED_HEADERS[n]) L("warning", "unexpected_sheet", `Worksheet "${n}" is not recognised and was ignored`);
-  const overview = wb.sheets.get("Readiness Overview");
-  if (overview) L("info", "derived_sheet_ignored", `Readiness Overview is a derived view: ${overview.formulaCells.length} formula cells not imported; dashboard recalculates from records.`);
-  for (const s of wb.sheets.values()) {
-    if (s.name !== "Readiness Overview" && s.formulaCells.length) L("warning", "formula_cells", `${s.name}: formula cells ignored at ${s.formulaCells.slice(0, 10).join(", ")}`);
+  const DERIVED = ["Readiness Overview", "Coding Handoff", "Monthly Map", "Monthly Detail"];
+  for (const n of wb.sheetNames) if (!EXPECTED_HEADERS[n] && !SOURCE_TO_TARGET[n]) L("warning", "unexpected_sheet", `Worksheet "${n}" is not recognised and was ignored`);
+  for (const d of DERIVED) {
+    const s = wbIn.sheets.get(d);
+    if (s) L("info", "derived_sheet_ignored", `${d} is a derived/reference view (${s.formulaCells.length} formula cells, not executed); the app recalculates from records${d.startsWith("Monthly") ? " and reconciles against its cached values" : ""}.`);
+  }
+  for (const s of wbIn.sheets.values()) {
+    if (!DERIVED.includes(s.name) && s.formulaCells.length) L("info", "formula_cells", `${s.name}: ${s.formulaCells.length} formula cell(s) ignored (e.g. ${s.formulaCells.slice(0, 3).join(", ")}); raw fields only`);
   }
   const rows = (name: string) => wb.sheets.get(name)?.rows ?? [];
-  for (const n of Object.keys(EXPECTED_HEADERS)) if (n !== "Readiness Overview") rawRows.push(...rows(n));
+  for (const n of Object.keys(REQUIRED_COLUMNS)) rawRows.push(...rows(n));
 
   const counts: Record<string, number> = {};
   for (const [n, exp] of Object.entries(BASELINE)) {
@@ -193,6 +221,7 @@ export function buildPlan(wb: WorkbookData, vocab: Vocab): PlanResult {
         unproven: str(r, "What remains unproven"), next_test: str(r, "Next evidence to collect / validation test"),
         assessment_scope: str(r, "Assessment scope"), assessment_status: map("assessment_status", str(r, "Assessment status"), r, "Assessment status"),
         investigation_priority: str(r, "Investigation priority"),
+        baseline_update: str(r, "27 Nov update / proposed focus"), review_state_text: str(r, "Review state"),
       },
     });
   }
@@ -239,6 +268,7 @@ export function buildPlan(wb: WorkbookData, vocab: Vocab): PlanResult {
         regulatory_status: map("regulatory_status", str(r, "Regulatory status"), r, "Regulatory status") ?? "not_assessed",
         potential_contributors: str(r, "Potential contributors"), assessment_basis: str(r, "Assessment basis / limits"),
         assessment_status: map("assessment_status", str(r, "Assessment status"), r, "Assessment status"),
+        taxonomy_version: "v02",
       },
     });
     for (const s of sourceList(str(r, "Source IDs (context)"), r, `Sub-issue ${code}`)) {
@@ -412,5 +442,12 @@ export function buildPlan(wb: WorkbookData, vocab: Vocab): PlanResult {
   const unref = [...sourceIds].filter((s) => !referenced.has(s));
   if (unref.length) L("info", "unreferenced_sources", `Sources not cited by any issue, sub-issue or solution: ${unref.join(", ")}`);
 
-  return { plan, log, rawRows, counts };
+  let v04: V04Meta | undefined;
+  if (profile === "v04") {
+    for (const n of ["Monthly History", "Review Crosswalk", "Active Sub Issues"]) rawRows.push(...rows(n));
+    v04 = buildV04Extras(wbIn, wb, plan, log, { issueCodes, issueCommunity, communityCode });
+  }
+  // absent columns → field untouched (never blanked by a refresh)
+  for (const p of plan) p.values = Object.fromEntries(Object.entries(p.values).filter(([, v]) => v !== undefined));
+  return { plan, log, rawRows, counts, profile, v04 };
 }

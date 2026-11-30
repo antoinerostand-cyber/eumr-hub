@@ -1,20 +1,19 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { chartData } from "@/lib/charts";
-import { loadVocab } from "@/lib/vocab";
-import { ReadinessMap, storyLines, SubIssueReadiness } from "@/components/charts";
-import { PrintButton } from "@/components/PrintButton";
 import { actorRows } from "@/lib/actors";
-import { actorStories, Bottlenecks, FamilyReadiness, RoleMatrix } from "@/components/actors";
-import { fmtDate, type SP } from "@/components/ui";
+import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
+import { GapsChart, FamilyStages, ImplementationMap, MonthTable, RoleMatrixV04, StageByCommunity } from "@/components/monthCharts";
+import { MonthPicker } from "@/components/MonthPicker";
+import { PrintButton } from "@/components/PrintButton";
+import { qs, type SP } from "@/components/ui";
 
 const CHARTS = [
-  { id: "1", title: "Readiness map: where do solutions stand?", key: "map" },
-  { id: "2", title: "Sub-question readiness by lead community", key: "sub" },
-  { id: "3", title: "Actors: who plays which role?", key: "actRoles" },
-  { id: "4", title: "Actors: how advanced are the questions each family is involved in?", key: "actReady" },
-  { id: "5", title: "Actors: who holds the key to the blocked questions?", key: "actBlock" },
+  { id: "1", title: "EUMR implementation by sub-issue" },
+  { id: "2", title: "Implementation stage by lead community" },
+  { id: "3", title: "Actor families and proposed roles (issue level)" },
+  { id: "4", title: "Implementation stage of the questions each actor family is involved in" },
+  { id: "5", title: "Route unresolved versus open condition" },
 ] as const;
 
 export default async function ChartsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -23,64 +22,68 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const chosen = ([] as string[]).concat(sp.c ?? []);
   const include = new Set(chosen.length ? chosen : CHARTS.map((c) => c.id));
   const subtitle = typeof sp.subtitle === "string" ? sp.subtitle.slice(0, 200) : "";
-  const { d, v, rows } = await withUser(user.id, async (db) => ({ d: await chartData(db), v: await loadVocab(db), rows: await actorRows(db) }));
-  const as = actorStories(d, rows);
-  const story: Record<string, string> = { ...storyLines(d), actRoles: as.matrix, actReady: as.readiness, actBlock: as.bottleneck };
+  const data = await withUser(user.id, async (db) => {
+    const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
+    if (!m.period) return { m, v: null, t: await stageTerms(db), rows: [], issueCount: 0 };
+    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), issueCount: Number((await db.query("select count(*) from app.issues")).rows[0].count) };
+  });
+  const { m, v, t } = data;
+  if (!v) return <><h1>Charts</h1><p className="unknown">No review month is available to you yet.</p></>;
+  const label = (c: string) => t.stages.find((s) => s.code === c)?.label ?? c;
+  const st = monthStory(v, label);
   const body: Record<string, React.ReactNode> = {
-    "1": <ReadinessMap d={d} v={v} />,
-    "2": <SubIssueReadiness d={d} v={v} />,
-    "3": <RoleMatrix rows={rows} />,
-    "4": <FamilyReadiness d={d} v={v} rows={rows} />,
-    "5": <Bottlenecks d={d} rows={rows} />,
+    "1": <><ImplementationMap v={v} t={t} /><MonthTable v={v} t={t} /></>,
+    "2": <StageByCommunity v={v} t={t} />,
+    "3": <RoleMatrixV04 rows={data.rows} issueCount={data.issueCount} />,
+    "4": <FamilyStages v={v} t={t} rows={data.rows} />,
+    "5": <GapsChart v={v} t={t} />,
   };
+  const story: Record<string, string> = { "1": st.map, "2": st.community, "3": "Issue-level map of who is proposed for each role. It is a static baseline, not a monthly measure.", "4": st.fieldwork, "5": st.gaps };
   return (
     <div className="chart-pack">
       <div className="no-print">
         <h1>Charts</h1>
-        <p className="lede">Evaluate each chart: does the sentence under its title tell a useful story for EDF? Keep the ones that do, untick the others, then print or save the selection as a PDF.</p>
+        <MonthPicker months={m.months} current={v.period} action="/charts" />
         <form className="filters" method="get">
+          <input type="hidden" name="month" value={v.period} />
           <fieldset><legend className="small">Include in the PDF</legend>
             <div className="checks">{CHARTS.map((c) => <label key={c.id}><input type="checkbox" name="c" value={c.id} defaultChecked={include.has(c.id)} /> {c.id}. {c.title}</label>)}</div>
           </fieldset>
-          <label>Subtitle for the PDF (optional)<input name="subtitle" defaultValue={subtitle} size={40} placeholder="e.g. Working session with EDF, December 2026" /></label>
-          <button type="submit" className="secondary">Update selection</button>
+          <label>Subtitle (optional)<input name="subtitle" defaultValue={subtitle} size={36} /></label>
+          <button type="submit" className="secondary">Update</button>
           <PrintButton />
+          <a className="btn secondary" href={`/export/month${qs({ month: v.period, format: "xlsx" })}`}>Export month (XLSX)</a>
+          <a className="btn secondary" href={`/export/month${qs({ month: v.period, format: "csv" })}`}>CSV</a>
         </form>
-        <p className="eval">In the print dialog choose “Save as PDF”, portrait, and tick “Background graphics” so the colours are kept. Data tables and these controls are left out of the PDF.</p>
+        <p className="small muted">Print: “Save as PDF”, tick “Background graphics”. The same calculation feeds the charts, these sentences, the PDF and the exports.</p>
       </div>
 
       <header className="report">
-        <div className="masthead">
-          <div className="rp">ROSTAND PARTNERS</div>
-          <div className="tag">Strategic Advisory · AI • Space • Energy • Climate • Geopolitics</div>
-        </div>
-        <h2 style={{ border: 0, fontSize: "1.4rem" }}>EUMR implementation readiness — chart pack</h2>
+        <div className="masthead"><div className="rp">ROSTAND PARTNERS</div><div className="tag">Strategic Advisory · AI • Space • Energy • Climate • Geopolitics</div></div>
+        <h2 style={{ border: 0, fontSize: "1.4rem" }}>EUMR implementation — monthly review {v.period}</h2>
         {subtitle && <p><strong>{subtitle}</strong></p>}
-        <p className="small">Data as of {fmtDate(d.asOf)} · {d.issues.length} issues · source: EUMR implementation register (working framework) · generated for {user.displayName}</p>
-        <div className="confidential">CONFIDENTIAL – for discussion. Provisional working assessment; not a legal compliance determination, regulatory approval or proof of emission reductions.</div>
+        <p className="small">Period {v.period}{v.status === "draft" ? " (DRAFT — not closed)" : ""} · compared with {v.prevPeriod}{v.prevStatus ? "" : " (no review on record)"} · coverage {v.assessed}/{v.total} active questions · generated for {user.displayName}</p>
+        <div className="confidential">CONFIDENTIAL – for discussion. Implementation stages describe what has been specified, tested or used, and where; they are not a compliance determination or proof of emission reductions.</div>
         <h3>What the data says</h3>
-        <ol className="key-messages">
-          {CHARTS.filter((c) => include.has(c.id)).map((c) => <li key={c.id}><strong>{c.title}{/[?.]$/.test(c.title) ? "" : "."}</strong> {story[c.key]}</li>)}
-        </ol>
-        <p className="small muted">Each statement is computed from the register at the date above; see the following pages for the underlying charts.</p>
+        <ol className="key-messages">{CHARTS.filter((c) => include.has(c.id) && c.id !== "3").map((c) => <li key={c.id}><strong>{c.title}.</strong> {story[c.id]}</li>)}</ol>
       </header>
 
-      {CHARTS.filter((c) => include.has(c.id)).map((c, k) => (
-        <section key={c.id} className={`chart-section ${k === 0 || c.id === "1" || c.id === "3" ? "pagebreak" : ""}`}>
-          <h2>{c.id}. {c.title}</h2>
-          <p className="story">{story[c.key]}</p>
+      {CHARTS.filter((c) => include.has(c.id)).map((c) => (
+        <section key={c.id} className={`chart-section pagebreak ${c.id === "1" ? "map-section" : ""}`}>
+          <h2>{c.id}. {c.title} — {v.period}</h2>
+          <p className="story">{story[c.id]}</p>
           {body[c.id]}
         </section>
       ))}
-
       <section className="chart-section small muted">
         <h2>Notes</h2>
         <ul>
-          <li>Readiness scale: Open → Candidate solutions → Under validation → Partially resolved → Resolved. It is an editorial judgement for a defined scope, not an average and not a compliance score.</li>
-          <li>Counts include only records the author of this pack is authorised to see. An empty value means no linked record, not that no solution exists.</li>
-          <li>Actor families are a provisional grouping of the register’s role map (suggested roles, not confirmed participation). Roles are defined per issue and apply to all its sub-questions. The grouping is listed on the Actors page.</li>
+          <li>Colour = implementation stage for the month (G Route unresolved · D Design proposed · S Procedure specified · P Fieldwork in progress · U Used in a named setting · R Routine across target scope · X Not assessed). The full-test verdict (N1–E5, NA) is assessed independently and never converted from the stage.</li>
+          <li>Comparison uses the immediately preceding calendar month only; nothing is carried forward into an unreviewed month.</li>
+          <li>Counts are distinct active questions visible to the author of this pack. Questions in fieldwork are not pilots: several can belong to one pilot.</li>
+          <li>Actor families are a provisional grouping of the role map (27 Nov baseline).</li>
         </ul>
-        <p className="no-print"><Link href="/">← Back to dashboard</Link></p>
+        <p className="no-print"><Link href="/monthly">Monthly review →</Link></p>
       </section>
     </div>
   );

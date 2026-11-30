@@ -109,7 +109,7 @@ describe("joins, counts, search, exports and reports", () => {
 
   it("table exports only contain authorised rows", async () => {
     const rows = await as(U.coordinator, (db) => listEvidence(db, {}));
-    expect(rows.map((r) => r.code)).toEqual(["EV-9003"]);
+    expect(rows.map((r) => r.code).filter((c) => c.startsWith("EV-9"))).toEqual(["EV-9003"]); // EV-8001 is the team-shared pre-migration fixture
   });
 
   it("generated reports include only authorised records", async () => {

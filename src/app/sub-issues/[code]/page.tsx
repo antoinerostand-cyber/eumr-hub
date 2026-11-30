@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { canCreate, requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { options, recordMeta } from "@/lib/queries";
@@ -12,14 +12,21 @@ export default async function SubIssuePage({ params, searchParams }: { params: P
   const { code } = await params;
   const sp = await searchParams;
   const data = await withUser(user.id, async (db) => {
-    const s = (await db.query(`select s.*, i.code as parent_code, i.title as parent_title from app.sub_issues s join app.issues i on i.id = s.parent_issue_id where s.code = $1`, [code])).rows[0];
-    if (!s) return null;
+    // version-aware: /sub-issues/<code> is the historical (v02) identifier; active questions live at /questions/<code>
+    const s = (await db.query(`select s.*, i.code as parent_code, i.title as parent_title, app.active_taxonomy() as active_version,
+        (select json_agg(json_build_object('code', a.code, 'title', a.title)) from app.sub_issue_lineage l join app.sub_issues a on a.id = l.active_sub_issue_id where l.legacy_sub_issue_id = s.id) as successors
+      from app.sub_issues s join app.issues i on i.id = s.parent_issue_id where s.code = $1 and s.taxonomy_version = 'v02'`, [code])).rows[0];
+    if (!s) {
+      const active = (await db.query(`select 1 from app.sub_issues where code = $1 and taxonomy_version = app.active_taxonomy()`, [code])).rowCount;
+      return active ? { goActive: true as const } : null;
+    }
     const sources = (await db.query(`select l.id as link_id, l.locator, src.code, src.title from app.sub_issue_sources l join app.sources src on src.id = l.source_id where l.sub_issue_id = $1 order by length(src.code), src.code`, [s.id])).rows;
     const solutions = (await db.query(`select l.id as link_id, l.coverage, so.code, so.title from app.solution_issue_links l join app.solutions so on so.id = l.solution_id where l.sub_issue_id = $1`, [s.id])).rows;
     const evidence = (await db.query(`select l.id as link_id, l.stance, e.code, e.claim from app.evidence_links l join app.evidence_items e on e.id = l.evidence_id where l.sub_issue_id = $1`, [s.id])).rows;
     return { s, sources, solutions, evidence, meta: await recordMeta(db, s.id), v: await loadVocab(db), srcOpts: await options(db, "source") };
   });
   if (!data) notFound();
+  if ("goActive" in data) redirect(`/questions/${code}`);
   const { s, v, meta } = data;
   const here = `/sub-issues/${s.code}`;
   const canEdit = Number(meta?.my_level) >= 2;
@@ -27,6 +34,11 @@ export default async function SubIssuePage({ params, searchParams }: { params: P
     <>
       <p className="small"><Link href={`/issues/${s.parent_code}`}>#{s.parent_code} {s.parent_title}</Link></p>
       <h1><span className="code">{s.code}</span> {s.title}</h1>
+      {s.active_version !== "v02" && (
+        <p className="notice">Historical question — taxonomy v02, 27 Nov baseline. {s.successors?.length
+          ? <>It is now part of active question {(s.successors as { code: string; title: string }[]).map((x) => <Link key={x.code} href={`/questions/${x.code}`}><strong>{x.code}</strong> {x.title}</Link>)}. Its evidence, links and history are kept here and shown on the active question.</>
+          : <>It has not been mapped to an active question.</>}</p>
+      )}
       <Flash sp={sp} />
       {canEdit && <div className="actions"><Link className="btn" href={`/edit/sub_issue/${s.id}`}>Edit sub-issue</Link></div>}
       <div className="row">
