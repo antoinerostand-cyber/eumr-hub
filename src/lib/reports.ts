@@ -17,7 +17,7 @@ export type Report = {
 };
 
 const DISCLAIMER =
-  "Provisional working assessment for authorised recipients. Readiness is an editorial judgement for the stated scope; it is not a legal compliance determination, regulatory approval or proof of emission reductions. An empty section means no linked accessible record, not that no solution exists.";
+  "Provisional working assessment for authorised recipients. The status of a question is an editorial judgement for the stated scope; it is not a legal compliance determination, regulatory approval or proof of emission reductions. An empty section means no linked accessible record, not that no solution exists.";
 
 export async function buildReport(db: Db, template: string, param: string): Promise<Report | null> {
   const now = new Date().toISOString();
@@ -47,7 +47,7 @@ export async function buildReport(db: Db, template: string, param: string): Prom
     const month = period ? await monthView(db, period) : null;
     const ids = [...issues.map((i) => i.id), ...pilots.map((p) => p.id), ...actions.map((a) => a.id)];
     return {
-      template, title: "Executive readiness report", asOf: dash.totals.as_of ? new Date(dash.totals.as_of).toISOString() : now, generatedAt: now,
+      template, title: "Executive report", asOf: dash.totals.as_of ? new Date(dash.totals.as_of).toISOString() : now, generatedAt: now,
       scopeNote: DISCLAIMER, recordIds: [...ids, ...(month ? month.rows.filter((r) => r.obs).map((r) => r.obs!.id) : [])],
       data: { dash, issues, pilots, actions, month, terms: await stageTerms(db) },
     };

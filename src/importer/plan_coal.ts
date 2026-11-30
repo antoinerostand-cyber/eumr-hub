@@ -9,7 +9,7 @@
  * - Monthly Detail / Monthly Map are spreadsheet views; App Handoff is a proposal and is NOT applied.
  * Every import key starts with "coal|", so coal and oil & gas records can never be confused.
  */
-import { splitList } from "./parse";
+import { parseReadiness, splitList } from "./parse";
 import type { LogEntry, Planned, Severity, Vocab } from "./plan";
 import type { RawRow, WorkbookData } from "./read";
 
@@ -208,15 +208,17 @@ export function buildCoalPlan(wb: WorkbookData, vocab: Vocab): { plan: Planned[]
     if (S(r, "Sub-issue ID") && S(r, "Sub-issue ID") !== code) L("error", "conflicting_mapping", `Monthly History ${keyRaw}: Sub-issue ID column says ${S(r, "Sub-issue ID")}`, r, keyRaw);
     if (!subs.has(code)) { L("error", "missing_parent", `Monthly History ${keyRaw}: ${code} is not a coal question`, r, keyRaw); continue; }
     const impl = S(r, "Implementation code"), verdict = S(r, "Full-test code") ?? "NA";
-    if (!impl || !["G", "D", "S", "P", "U", "R", "X"].includes(impl)) { L("error", "unknown_code", `Monthly History ${keyRaw}: implementation code "${impl}" unknown`, r, keyRaw); continue; }
+    const status = "Status" in r.values ? parseReadiness(S(r, "Status")) : null;
+    if (status && !status.ok) { L("error", "unknown_code", `Monthly History ${keyRaw}: status "${S(r, "Status")}" unknown`, r, keyRaw); continue; }
+    if (!(status?.code && !impl) && (!impl || !["G", "D", "S", "P", "U", "R", "X"].includes(impl))) { L("error", "unknown_code", `Monthly History ${keyRaw}: implementation code "${impl}" unknown`, r, keyRaw); continue; }
     if (!["NA", "N1", "A2", "T3", "D4", "E5"].includes(verdict)) { L("error", "unknown_code", `Monthly History ${keyRaw}: full-test code "${verdict}" unknown`, r, keyRaw); continue; }
     months.add(period);
-    (stageCount[period] ??= {})[impl] = (stageCount[period][impl] ?? 0) + 1;
+    if (impl) (stageCount[period] ??= {})[impl] = (stageCount[period][impl] ?? 0) + 1;
     const note = S(r, "Movement note");
     plan.push({
       type: "observations", key: K(keyRaw), sheet: r.sheet, row: r.row, raw: r.values, refs: { sub_issue_id: ["sub_issues", K("v03", code)] },
       values: {
-        period, impl_code: impl, setting: S(r, "Evidence setting"), observed_milestone: S(r, "Observed implementation milestone"),
+        period, impl_code: impl, ...(status ? { readiness: status.code } : {}), setting: S(r, "Evidence setting"), observed_milestone: S(r, "Observed implementation milestone"),
         next_milestone: S(r, "Next observable milestone"), full_test_code: verdict, evidence_basis: S(r, "Evidence basis"),
         regulatory_status_text: S(r, "Regulatory status recorded"), source_ids: S(r, "Source IDs"), sources: S(r, "Source URLs"),
         review_date: isoDate(r.values["Review date"]), movement_note: note, owner_text: S(r, "Review owner (optional)"),

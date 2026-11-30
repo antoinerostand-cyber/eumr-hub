@@ -7,13 +7,11 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { switchWorkspace, withUser, type Db } from "@/lib/db";
-import { isPeriod, observationsFor } from "@/lib/monthly";
+import { isPeriod, observationsFor, RANK } from "@/lib/monthly";
 import { createRecord, insertRow, safeError, type Sharing } from "@/lib/records";
-import { mergeVerdicts } from "@/importer/plan_v04";
 
 const str = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v.trim() : ""; };
 const back = (path: string, params: Record<string, string>) => `${path}?${new URLSearchParams(params).toString()}`;
-const KINDS = ["no_new_evidence", "event", "editorial"];
 
 async function activeQuestion(db: Db, code: string) {
   const q = (await db.query<{ id: string; workspace: string }>(`select id, workspace from app.sub_issues where code = $1 and taxonomy_version = app.active_taxonomy() and active`, [code])).rows[0] ?? null;
@@ -21,9 +19,6 @@ async function activeQuestion(db: Db, code: string) {
   return q;
 }
 
-async function codes(db: Db, vocab: string) {
-  return new Set((await db.query<{ code: string }>(`select code from app.vocab_terms where vocab = $1`, [vocab])).rows.map((r) => r.code));
-}
 
 export async function openMonth(form: FormData) {
   const user = await requireUser();
@@ -45,7 +40,7 @@ export async function closeMonth(form: FormData) {
   try {
     msg = await withUser(user.id, async (db) => {
       const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy() and workspace = app.current_ws() and active`)).rows[0].count);
-      const reviewed = [...(await observationsFor(db, period)).values()].filter((o) => o.impl_code !== "X").length;
+      const reviewed = [...(await observationsFor(db, period)).values()].filter((o) => !!o.readiness).length;
       if (reviewed < total && str(form, "confirm_partial") !== "yes") return `Only ${reviewed}/${total} questions reviewed. Tick “close with partial coverage” to confirm.`;
       const r = await db.query(`update app.review_months set status = 'closed', note = coalesce(note, '') || $2 where period = $1 and workspace = app.current_ws() and status = 'draft'`,
         [period, reviewed < total ? ` Closed with partial coverage (${reviewed}/${total}).` : ""]);
@@ -59,45 +54,23 @@ export async function closeMonth(form: FormData) {
   redirect(back(`/monthly/${period}`, { saved: "closed" }));
 }
 
-/** Parse the review form; returns values or an error message. */
-async function parseObservation(db: Db, form: FormData, components: string[]) {
-  const impl = str(form, "impl_code");
-  const kind = str(form, "change_kind");
-  const stages = await codes(db, "impl_stage");
-  const verdicts = await codes(db, "full_test");
-  if (!stages.has(impl)) return { error: "Choose an implementation stage." };
-  if (impl !== "X" && !KINDS.includes(kind)) return { error: "Say what the review found: no new evidence, a new event, or an editorial reclassification." };
-  let verdict = str(form, "full_test_code") || "NA";
-  let componentVerdicts: Record<string, string> | null = null;
-  if (components.length > 1) {
-    componentVerdicts = Object.fromEntries(components.map((c) => [c, str(form, `comp_${c}`) || "NA"]));
-    if (Object.values(componentVerdicts).some((x) => !verdicts.has(x))) return { error: "Invalid component verdict." };
-    verdict = mergeVerdicts(Object.values(componentVerdicts)); // lower supported verdict; unassessed component → NA
-  }
-  if (!verdicts.has(verdict)) return { error: "Invalid full-test verdict." };
-  const eventDate = str(form, "event_date");
-  const sources = str(form, "sources");
-  const note = str(form, "movement_note");
-  if (kind === "event" && (!/^\d{4}-\d{2}-\d{2}$/.test(eventDate) || !sources || !note)) return { error: "A new event needs its date, a source and a short description of what happened." };
-  if (kind === "editorial" && !note) return { error: "Explain the editorial reclassification in the movement note." };
-  const owner = str(form, "owner_user_id");
+/** Parse the review form (one status on the validated scale); returns values or an error message. */
+function parseObservation(form: FormData) {
+  const readiness = str(form, "readiness");
+  if (!(readiness in RANK)) return { error: "Choose a status: Open, Candidate solutions, Under validation, Partially resolved or Resolved." };
   const reviewDate = str(form, "review_date") || new Date().toISOString().slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(reviewDate)) return { error: "Review date must be YYYY-MM-DD." };
+  const owner = str(form, "owner_user_id");
   return {
     values: {
-      impl_code: impl, change_kind: impl === "X" ? "no_new_evidence" : kind, full_test_code: impl === "X" ? "NA" : verdict,
-      component_verdicts: componentVerdicts ? JSON.stringify(componentVerdicts) : null,
+      readiness, impl_code: null, full_test_code: "NA", component_verdicts: null, change_kind: "no_new_evidence", event_date: null,
       setting: str(form, "setting") || null, observed_milestone: str(form, "observed_milestone") || null, next_milestone: str(form, "next_milestone") || null,
-      evidence_basis: str(form, "evidence_basis") || null, regulatory_status_text: str(form, "regulatory_status_text") || null, sources: sources || null,
-      review_date: reviewDate, movement_note: note || null, event_date: kind === "event" ? eventDate : null,
-      owner_user_id: /^[0-9a-f-]{36}$/.test(owner) ? owner : null,
+      evidence_basis: null, regulatory_status_text: null, sources: str(form, "sources") || null, review_date: reviewDate,
+      movement_note: str(form, "movement_note") || null, owner_user_id: /^[0-9a-f-]{36}$/.test(owner) ? owner : null,
     },
   };
 }
 
-async function componentCodes(db: Db, subIssueId: string) {
-  return (await db.query<{ code: string }>(`select a.code from app.sub_issue_lineage l join app.sub_issues a on a.id = l.legacy_sub_issue_id where l.active_sub_issue_id = $1 order by a.code`, [subIssueId])).rows.map((r) => r.code);
-}
 
 export async function saveObservation(form: FormData) {
   const user = await requireUser();
@@ -112,7 +85,7 @@ export async function saveObservation(form: FormData) {
       const month = (await db.query<{ status: string }>(`select status from app.review_months where period = $1 and workspace = app.current_ws()`, [period])).rows[0];
       if (!month) return "This month has not been opened.";
       if (month.status === "closed") return "This month is closed; record a dated correction instead.";
-      const parsed = await parseObservation(db, form, await componentCodes(db, q.id));
+      const parsed = parseObservation(form);
       if ("error" in parsed) return parsed.error!;
       const existing = (await observationsFor(db, period)).get(q.id);
       if (existing) {
@@ -147,7 +120,7 @@ export async function correctObservation(form: FormData) {
       if (!q) return "Question not available.";
       const original = (await observationsFor(db, period)).get(q.id);
       if (!original) return "There is no review for this question in the closed month, so there is nothing to correct.";
-      const parsed = await parseObservation(db, form, await componentCodes(db, q.id));
+      const parsed = parseObservation(form);
       if ("error" in parsed) return parsed.error!;
       const r = await db.query(`update app.observations set is_current = false where id = $1`, [original.id]);
       if (!r.rowCount) return "You are not authorised to correct this review.";

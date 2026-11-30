@@ -3,7 +3,7 @@ import { requireUser, canCreate } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { listCommunities, listIssues, subIssuesFor } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
-import { filtersFrom, Flash, qs, Readiness, VBadge, type SP } from "@/components/ui";
+import { filtersFrom, Flash, qs, type SP } from "@/components/ui";
 
 const ISSUE_FILTERS = ["community", "readiness", "impact", "effort", "review", "q", "sort", "regulatory", "maturity", "product", "codes"];
 
@@ -24,19 +24,18 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <h1>Implementation issues</h1>
-      <p className="lede">Working taxonomy of {issues.length} visible issues. IDs are permanent strings (leading zeros preserved). Readiness is provisional and scoped; impact and effort are the workbook’s 1–4 ordinal prioritisation inputs.</p>
+      <p className="lede">Working taxonomy of {issues.length} visible issues. IDs are permanent strings (leading zeros preserved). Each question has its own status (see Charts); impact and effort are the workbook’s 1–4 ordinal prioritisation inputs.</p>
       <Flash sp={sp} />
       <form className="filters" method="get">
         <label>Search<input name="q" defaultValue={f.q ?? ""} placeholder="words or ID" /></label>
         {sel("community", communities.map((c) => [c.code, c.name]), "Lead community")}
-        {sel("readiness", (v.get("readiness") ?? []).map((t) => [t.code, t.label]), "Readiness")}
         {sel("impact", [["4", "4"], ["3", "3"], ["2", "2"], ["1", "1"]], "Impact")}
         {sel("effort", [["4", "4"], ["3", "3"], ["2", "2"], ["1", "1"]], "Effort")}
         {sel("maturity", (v.get("maturity") ?? []).map((t) => [t.code, t.label]), "Sub-issue maturity")}
         {sel("regulatory", (v.get("regulatory_status") ?? []).map((t) => [t.code, t.label]), "Sub-issue regulatory status")}
         {sel("product", (v.get("product") ?? []).map((t) => [t.code, t.label]), "Product")}
         {sel("review", (v.get("review_status") ?? []).map((t) => [t.code, t.label]), "Review state")}
-        {sel("sort", [["code", "ID"], ["community", "Community"], ["readiness", "Readiness"], ["impact", "Impact"], ["effort", "Effort"]], "Sort")}
+        {sel("sort", [["code", "ID"], ["community", "Community"], ["impact", "Impact"], ["effort", "Effort"]], "Sort")}
         <label><span>Sub-issues</span><select name="expand" defaultValue={expand ? "1" : ""}><option value="">Collapsed</option><option value="1">Expanded</option></select></label>
         <button type="submit">Apply</button>
         <Link href="/issues">Reset</Link>
@@ -54,7 +53,7 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
             <thead>
               <tr>
                 <th scope="col"><span className="skip">Compare</span></th>
-                <th scope="col">ID</th><th scope="col">Issue</th><th scope="col">Lead community</th><th scope="col">Readiness</th>
+                <th scope="col">ID</th><th scope="col">Issue</th><th scope="col">Lead community</th>
                 <th scope="col" className="num">Impact</th><th scope="col" className="num">Effort</th>
                 <th scope="col" className="num">Sub-issues</th><th scope="col" className="num">Solutions</th><th scope="col" className="num">Sources</th>
                 <th scope="col" className="num">Evidence</th><th scope="col">What remains unproven</th>
@@ -71,13 +70,12 @@ export default async function IssuesPage({ searchParams }: { searchParams: Promi
                       <summary className="small">{i.sub_count} sub-issue(s)</summary>
                       <ul className="small">
                         {subs.filter((s) => s.parent_issue_id === i.id).map((s) => (
-                          <li key={s.id}><Link className="code" href={`/sub-issues/${s.code}`}>{s.code}</Link> {s.title} <Readiness v={v} code={s.readiness} /> <VBadge v={v} vocab="maturity" code={s.maturity} /></li>
+                          <li key={s.id}><Link className="code" href={`/questions/${s.code}`}>{s.code}</Link> {s.title}</li>
                         ))}
                       </ul>
                     </details>
                   </td>
                   <td>{i.community}</td>
-                  <td><Readiness v={v} code={i.readiness} approval={i.readiness_approval} /></td>
                   <td className="num">{i.impact ?? <span className="unknown">n/a</span>}</td>
                   <td className="num">{i.effort ?? <span className="unknown">n/a</span>}</td>
                   <td className="num">{i.sub_count}</td>

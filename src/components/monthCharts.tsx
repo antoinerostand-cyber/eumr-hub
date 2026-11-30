@@ -15,15 +15,17 @@ const ROLE_LABEL: Record<string, string> = {
   problem_owner: "Problem owner", solution_provider: "Solution provider", operational_user: "Operational user",
   independent_evaluator: "Independent evaluator", decision_authority: "Decision authority",
 };
+/** Short labels inside bars (full labels are in the legend and the tables). */
+const SHORT: Record<string, string> = { open: "Open", candidate_solutions: "Cand.", under_validation: "Valid.", partially_resolved: "Part.", resolved: "Res.", X: "N/A" };
 const fams = FAMILIES.filter((f) => f.id !== "other");
 
 export function StageLegend({ t, withX = true }: { t: Terms; withX?: boolean }) {
   return (
     <div className="chart-legend">
       {t.stages.filter((s) => withX || s.code !== "X").map((s) => (
-        <span key={s.code} title={s.definition ?? ""}><span className="swatch" style={{ background: s.fill, outline: "1px solid #c7ccd3" }} /> <strong>{s.code}</strong> {s.label}</span>
+        <span key={s.code} title={s.definition ?? ""}><span className="swatch" style={{ background: s.fill, outline: "1px solid #c7ccd3" }} /> {s.label}</span>
       ))}
-      <span><span className="flag-open">OPEN CONDITION</span> full-test verdict “No route documented” (N1)</span>
+      <span className="small muted">▲ progressed · ▼ regressed since the previous month</span>
     </div>
   );
 }
@@ -42,9 +44,10 @@ function wrap(text: string, width: number, max: number): string[] {
 }
 
 function movementText(r: MonthRow, t: Terms) {
-  if (r.comparison === "Stage changed") return `Stage changed (was ${termOf(t.stages, r.prev!.impl_code).label})${r.editorial ? " · editorial" : ""}`;
-  if (r.comparison === "Milestone update") return "Milestone update";
-  return r.editorial ? "Editorial reclassification" : "";
+  const was = termOf(t.stages, r.prev?.readiness ?? "X").label;
+  if (r.comparison === "Progressed") return `▲ progressed (was ${was})`;
+  if (r.comparison === "Regressed") return `▼ regressed (was ${was})`;
+  return "";
 }
 
 /** Chart 1 — EUMR implementation by sub-issue: four communities, three labelled cells per issue. */
@@ -82,12 +85,12 @@ export function ImplementationMap({ v, t, link = true }: { v: MonthView; t: Term
                 const x = labelW + n * cellW;
                 const title = wrap(`${r.code} ${r.title}`, perLine, 1)[0];
                 const stageLine = `${st.label}${r.obs?.setting ? ` · ${r.obs.setting}` : ""}`;
-                const flags = [r.openCondition ? "OPEN CONDITION" : "", movementText(r, t)].filter(Boolean).join(" · ");
-                const tip = `${r.code} ${r.title}\n${st.label}${r.obs?.setting ? ` · ${r.obs.setting}` : ""}\nFull-test verdict: ${termOf(t.verdicts, r.verdict).label}\nComparison with ${v.prevPeriod}: ${r.comparison}`;
+                const flags = movementText(r, t);
+                const tip = `${r.code} ${r.title}\n${st.label}${r.obs?.setting ? ` · ${r.obs.setting}` : ""}\nCompared with ${v.prevPeriod}: ${r.comparison}`;
                 const body = (
                   <g>
                     <title>{tip}</title>
-                    <rect x={x + 2} y={top + 2} width={cellW - 4} height={rowH - 4} rx={4} fill={st.fill} stroke={r.openCondition ? "#651C28" : "none"} strokeWidth={r.openCondition ? 1.5 : 0} />
+                    <rect x={x + 2} y={top + 2} width={cellW - 4} height={rowH - 4} rx={4} fill={st.fill} />
                     <text x={x + 9} y={top + 16} fontSize="10" fill={st.text}><tspan fontWeight={700}>{r.code}</tspan>{" " + title.slice(r.code.length).trimStart()}</text>
                     <text x={x + 9} y={top + 30} fontSize="10" fontWeight={700} fill={st.text}>{wrap(stageLine, perLine, 1)[0]}</text>
                     {flags && <text x={x + 9} y={top + 43} fontSize="9" fontWeight={600} fill={st.text}>{flags}</text>}
@@ -132,7 +135,7 @@ export function StageByCommunity({ v, t }: { v: MonthView; t: Terms }) {
                   <a key={s.code} href={`/charts?month=${v.period}#q-${d.code}-${s.code}`}>
                     <title>{`${d.name} – ${s.label}: ${n} question(s)`}</title>
                     <rect x={x0} y={y} width={w} height={barH} rx={3} fill={s.fill} />
-                    {w > 22 && <text x={x0 + w / 2} y={y + barH / 2 + 4} fontSize="11.5" fontWeight={700} fill={s.text} textAnchor="middle">{s.code} {n}</text>}
+                    {w > 22 && <text x={x0 + w / 2} y={y + barH / 2 + 4} fontSize="11.5" fontWeight={700} fill={s.text} textAnchor="middle">{SHORT[s.code] ?? s.code} {n}</text>}
                   </a>
                 );
               })}
@@ -142,7 +145,7 @@ export function StageByCommunity({ v, t }: { v: MonthView; t: Terms }) {
         })}
       </svg>
       <div className="table-wrap"><table className="coverage">
-        <thead><tr><th>Lead community</th>{t.stages.map((s) => <th key={s.code} className="num">{s.code} · {s.label}</th>)}<th className="num">Assessed</th></tr></thead>
+        <thead><tr><th>Lead community</th>{t.stages.map((s) => <th key={s.code} className="num">{s.label}</th>)}<th className="num">Assessed</th></tr></thead>
         <tbody>{data.map((d) => (
           <tr key={d.code}><th scope="row">{d.name}</th>
             {t.stages.map((s) => {
@@ -205,7 +208,7 @@ export function FamilyStages({ v, t, rows }: { v: MonthView; t: Terms; rows: Act
                 if (!n) return null;
                 const x0 = labelW + (acc / max) * plotW; const w = Math.max(0, (n / max) * plotW - 2); acc += n;
                 return <g key={s.code}><title>{`${d.label} – ${s.label}: ${n}`}</title><rect x={x0} y={y} width={w} height={barH} rx={3} fill={s.fill} />
-                  {w > 20 && <text x={x0 + w / 2} y={y + barH / 2 + 4} fontSize="11" fontWeight={700} fill={s.text} textAnchor="middle">{s.code} {n}</text>}</g>;
+                  {w > 20 && <text x={x0 + w / 2} y={y + barH / 2 + 4} fontSize="11" fontWeight={700} fill={s.text} textAnchor="middle">{SHORT[s.code] ?? s.code} {n}</text>}</g>;
               })}
               <text x={labelW + (acc / max) * plotW + 6} y={y + barH / 2 + 4} fontSize="12" fill={INK2}>{d.qs.length} questions</text>
             </g>
@@ -217,26 +220,28 @@ export function FamilyStages({ v, t, rows }: { v: MonthView; t: Terms; rows: Act
   );
 }
 
-/** Chart 5 — route unresolved (implementation G) vs open condition (full-test N1); overlapping sets, never summed. */
-export function GapsChart({ v, t }: { v: MonthView; t: Terms }) {
-  const g = new Set(v.routeUnresolved), n1 = new Set(v.openCondition);
-  const onlyG = [...g].filter((c) => !n1.has(c)), both = [...g].filter((c) => n1.has(c)), onlyN = [...n1].filter((c) => !g.has(c));
-  const byCode = new Map(v.rows.map((r) => [r.code, r]));
-  const G = termOf(t.stages, "G"), N = termOf(t.verdicts, "N1");
-  const List = ({ codes }: { codes: string[] }) => codes.length ? (
-    <ul className="small">{codes.map((c) => { const r = byCode.get(c)!; return <li key={c}><Link href={`/questions/${c}?month=${v.period}`}>{c}</Link> {r.title} <span className="muted">— {termOf(t.stages, r.stage).label}; {termOf(t.verdicts, r.verdict).label}</span></li>; })}</ul>
-  ) : <p className="small muted">none</p>;
+/** Chart 5 — movement since the previous month: which questions progressed, stayed stable or regressed. */
+export function MovementChart({ v, t }: { v: MonthView; t: Terms }) {
+  const groups: { key: string; title: string; rows: MonthRow[] }[] = [
+    { key: "Progressed", title: "▲ Progressed", rows: v.rows.filter((r) => r.comparison === "Progressed") },
+    { key: "Regressed", title: "▼ Regressed", rows: v.rows.filter((r) => r.comparison === "Regressed") },
+    { key: "Stable", title: "Stable", rows: v.rows.filter((r) => r.comparison === "Stable") },
+    { key: "First observation", title: "First observation", rows: v.rows.filter((r) => r.comparison === "First observation") },
+    { key: "No review", title: "Not reviewed this month", rows: v.rows.filter((r) => r.comparison === "No review") },
+  ];
+  const label = (code: string) => termOf(t.stages, code).label;
+  if (!v.prevStatus) return <p className="small muted">{v.prevPeriod} has no review on record: the comparison starts with the next month.</p>;
   return (
     <figure className="chart">
       <div className="gaps">
-        <div className="gap-box" style={{ background: G.fill, color: G.text }}><div className="big">{g.size}</div><div><strong>Route unresolved</strong> (implementation stage G)</div><div className="small">No specific method for the central question.</div></div>
-        <div className="gap-box" style={{ background: N.fill, color: N.text }}><div className="big">{n1.size}</div><div><strong>Open condition</strong> (full-test verdict N1)</div><div className="small">A required part of the success criterion has no documented route.</div></div>
-        <div className="gap-box neutral"><div className="big">{new Set([...g, ...n1]).size}</div><div><strong>Distinct questions</strong> in either set</div><div className="small">{both.length} in both — do not add {g.size} + {n1.size}.</div></div>
+        {groups.slice(0, 3).map((g) => <div key={g.key} className="gap-box neutral"><div className="big">{g.rows.length}</div><div><strong>{g.title}</strong></div></div>)}
       </div>
       <div className="grid3">
-        <div><h3>Route unresolved only</h3><List codes={onlyG} /></div>
-        <div><h3>Both</h3><List codes={both} /></div>
-        <div><h3>Open condition only</h3><List codes={onlyN} /></div>
+        {groups.filter((g) => g.key !== "Stable" && g.rows.length).map((g) => (
+          <div key={g.key}><h3>{g.title} ({g.rows.length})</h3>
+            <ul className="small">{g.rows.map((r) => <li key={r.code}><Link href={`/questions/${r.code}?month=${v.period}`}>{r.code}</Link> {r.title}
+              {(g.key === "Progressed" || g.key === "Regressed") && <span className="muted"> — {label(r.prev?.readiness ?? "X")} → {label(r.stage)}</span>}</li>)}</ul></div>
+        ))}
       </div>
     </figure>
   );
@@ -248,10 +253,10 @@ export function MonthTable({ v, t }: { v: MonthView; t: Terms }) {
     <details className="chart-table">
       <summary className="small">Show data table ({v.rows.length} questions)</summary>
       <div className="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Question</th><th>Stage</th><th>Setting</th><th>Full-test verdict</th><th>Comparison with {v.prevPeriod}</th><th>Next milestone</th></tr></thead>
+        <thead><tr><th>ID</th><th>Question</th><th>Status</th><th>Setting</th><th>Compared with {v.prevPeriod}</th><th>Next milestone</th></tr></thead>
         <tbody>{v.rows.map((r) => (
           <tr key={r.code}><td className="code"><Link href={`/questions/${r.code}?month=${v.period}`}>{r.code}</Link></td><td>{r.title}</td>
-            <td>{r.stage} · {termOf(t.stages, r.stage).label}</td><td>{r.obs?.setting ?? ""}</td><td>{r.verdict} · {termOf(t.verdicts, r.verdict).label}</td>
+            <td>{termOf(t.stages, r.stage).label}</td><td>{r.obs?.setting ?? ""}</td>
             <td>{r.comparison}{r.editorial ? " (editorial)" : ""}</td><td className="small">{r.obs?.next_milestone ?? ""}</td></tr>
         ))}</tbody>
       </table></div>

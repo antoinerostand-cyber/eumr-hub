@@ -14,7 +14,7 @@ export default async function MonthlyIndex({ searchParams }: { searchParams: Pro
     const ms = (await listMonths(db)).filter((m) => m.status === "closed" || canSeeDraft);
     const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy() and workspace = app.current_ws() and active`)).rows[0].count);
     const out = [];
-    for (const m of ms) out.push({ ...m, reviewed: [...(await observationsFor(db, m.period)).values()].filter((o) => o.impl_code !== "X").length });
+    for (const m of ms) out.push({ ...m, reviewed: [...(await observationsFor(db, m.period)).values()].filter((o) => !!o.readiness).length });
     return { months: out, total };
   });
   const next = (() => { const d = new Date(); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; })();

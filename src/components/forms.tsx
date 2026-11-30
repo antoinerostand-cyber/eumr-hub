@@ -82,7 +82,7 @@ export function EntityForm({ spec, record, v, opts, returnTo, extra }: {
             {f.help && <span className="help">{f.help}</span>}
           </div>
         ))}
-        {!isCreate && (spec.type === "issue" || spec.type === "sub_issue") && (
+        {!isCreate && spec.type === "sub_issue" && (
           <>
             <div className="field wide">
               <label htmlFor="rr">Rationale for a readiness change (required if readiness changes; recorded in assessment history)</label>

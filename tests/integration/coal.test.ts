@@ -30,10 +30,12 @@ describe("coal workspace", () => {
     expect(counts.rows[0]).toEqual({ o: 41, s: 39, sol: 10, reg: 19, roles: 164 });
   });
 
-  it("reproduces the coal November baseline in its own month view (G 1 · D 16 · S 25 · P 1 · U 11)", async () => {
+  it("reproduces the coal November baseline in its own month view (workbook G 1 · D 16 · S 25 · P 1 · U 11)", async () => {
     const v = await inWs(U.coordinator, "coal", (db) => monthView(db, NOV));
     expect(v.total).toBe(54);
-    expect(v.stageCounts).toEqual({ G: 1, D: 16, S: 25, P: 1, U: 11, R: 0, X: 0 });
+    const raw = await owner((c) => c.query(`select impl_code, count(*)::int n from app.observations where workspace = 'coal' and period = '2026-11' group by 1`));
+    expect(Object.fromEntries(raw.rows.map((x) => [x.impl_code, x.n]))).toEqual({ G: 1, D: 16, S: 25, P: 1, U: 11 });
+    expect(v.stageCounts).toEqual({ open: 1, candidate_solutions: 41, under_validation: 6, partially_resolved: 6, resolved: 0, X: 0 });
     expect(v.rows.every((r) => r.code.startsWith("C"))).toBe(true);
     expect(v.comparisons["First observation"]).toBe(54);
   });

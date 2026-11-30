@@ -30,7 +30,6 @@ export default async function ReviewQuestion({ params, searchParams }: { params:
   const base: Partial<Observation> = copy ?? row.obs ?? {};
   const prev = row.prev;
   const merged = comps.length > 1;
-  const defaultVerdict = (c: string) => (row.obs?.component_verdicts?.[c] ?? copy?.component_verdicts?.[c] ?? "NA");
   return (
     <>
       <p className="small"><Link href={`/monthly/${period}`}>Review month {period}</Link> · <Link href={`/questions/${code}?month=${period}`}>question page</Link></p>
@@ -45,10 +44,9 @@ export default async function ReviewQuestion({ params, searchParams }: { params:
         <h3 style={{ marginTop: 0 }}>Reference — {v.prevPeriod}</h3>
         {prev ? (
           <dl className="kv small">
-            <dt>Stage · setting</dt><dd>{prev.impl_code} · {t.stages.find((s) => s.code === prev.impl_code)?.label} · {prev.setting}</dd>
-            <dt>Observed milestone</dt><dd>{prev.observed_milestone}</dd>
-            <dt><strong>Next milestone to check</strong></dt><dd><strong>{prev.next_milestone}</strong></dd>
-            <dt>Full-test verdict</dt><dd>{prev.full_test_code}</dd>
+            <dt>Status · setting</dt><dd>{t.stages.find((s) => s.code === (prev.readiness ?? "X"))?.label} · {prev.setting}</dd>
+            <dt>Observed</dt><dd>{prev.observed_milestone}</dd>
+            <dt><strong>To check this month</strong></dt><dd><strong>{prev.next_milestone}</strong></dd>
             <dt>Sources</dt><dd><SourceList text={prev.sources} /></dd>
           </dl>
         ) : <p className="unknown">No review on record for {v.prevPeriod}. This month will be a first observation.</p>}
@@ -56,44 +54,23 @@ export default async function ReviewQuestion({ params, searchParams }: { params:
       </div>
 
       <h2>{closed ? `Correction to closed month ${period}` : `Review ${period}`}</h2>
-      <p className="lede">Did the last next milestone happen? What dated evidence shows it? What should we look for next month?</p>
+      <p className="lede">Choose this month&apos;s status. Compared with {v.prevPeriod}, the question will show as progressed, stable or regressed.</p>
       <form action={closed ? correctObservation : saveObservation} className="card">
         <input type="hidden" name="period" value={period} /><input type="hidden" name="code" value={code} />
-        <fieldset className="field wide"><legend><strong>What did the review find?</strong></legend>
-          <label><input type="radio" name="change_kind" value="no_new_evidence" defaultChecked={(base.change_kind ?? "") === "no_new_evidence"} /> No new evidence — I checked and nothing has changed</label><br />
-          <label><input type="radio" name="change_kind" value="event" defaultChecked={base.change_kind === "event"} /> A new real-world event (decision, test result, withdrawal, new jurisdiction, narrower scope…)</label><br />
-          <label><input type="radio" name="change_kind" value="editorial" defaultChecked={base.change_kind === "editorial"} /> Editorial reclassification (our assessment changes, not the world)</label>
+        <fieldset className="field wide"><legend><strong>Status this month *</strong></legend>
+          {t.stages.filter((s) => s.code !== "X").map((s) => (
+            <label key={s.code} style={{ display: "block" }}><input type="radio" name="readiness" value={s.code} required defaultChecked={(base.readiness ?? "") === s.code} />{" "}
+              <span className="badge stage" style={{ background: s.fill, color: s.text }}>{s.label}</span> <span className="small muted">{s.definition}</span></label>
+          ))}
+          <span className="help">Movement in either direction is allowed. A question you do not review this month stays “Not assessed”.</span>
         </fieldset>
         <div className="form-grid" style={{ marginTop: 10 }}>
-          <div className="field"><label htmlFor="impl">Implementation stage *</label>
-            <select id="impl" name="impl_code" defaultValue={base.impl_code ?? ""} required>
-              <option value="" disabled>Choose…</option>
-              {t.stages.map((s) => <option key={s.code} value={s.code} title={s.definition ?? ""}>{s.code} · {s.label}</option>)}
-            </select>
-            <span className="help">Movement in either direction is allowed. X = not reviewed this month.</span>
-          </div>
-          <div className="field"><label htmlFor="setting">Evidence setting (where)</label><input id="setting" name="setting" defaultValue={base.setting ?? ""} /></div>
-          <div className="field"><label htmlFor="ed">Event date (for a new event)</label><input id="ed" type="date" name="event_date" defaultValue={base.event_date ?? ""} /></div>
+          <div className="field"><label htmlFor="setting">Where (setting, case or jurisdiction)</label><input id="setting" name="setting" defaultValue={base.setting ?? ""} /></div>
           <div className="field"><label htmlFor="rd">Review date</label><input id="rd" type="date" name="review_date" defaultValue={row.obs?.review_date ?? new Date().toISOString().slice(0, 10)} /></div>
-          <div className="field wide"><label htmlFor="om">Observed milestone (what actually happened)</label><textarea id="om" name="observed_milestone" defaultValue={base.observed_milestone ?? ""} /></div>
-          <div className="field wide"><label htmlFor="nm">Next observable milestone (what to check next month)</label><textarea id="nm" name="next_milestone" defaultValue={base.next_milestone ?? ""} /></div>
-          {merged ? (
-            <fieldset className="field wide"><legend>Full-test verdict per component (the lower supported verdict applies; an unassessed component gives NA)</legend>
-              {comps.map((c) => (
-                <label key={c.code} style={{ display: "block" }}>{c.code} {c.title}{" "}
-                  <select name={`comp_${c.code}`} defaultValue={defaultVerdict(c.code)}>{t.verdicts.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.label}</option>)}</select>
-                </label>
-              ))}
-            </fieldset>
-          ) : (
-            <div className="field"><label htmlFor="ft">Full-test verdict (independent of the stage)</label>
-              <select id="ft" name="full_test_code" defaultValue={base.full_test_code ?? "NA"}>{t.verdicts.map((x) => <option key={x.code} value={x.code}>{x.code} · {x.label}</option>)}</select>
-            </div>
-          )}
-          <div className="field"><label htmlFor="eb">Evidence basis</label><input id="eb" name="evidence_basis" defaultValue={base.evidence_basis ?? ""} /></div>
-          <div className="field"><label htmlFor="rs">Regulatory status</label><input id="rs" name="regulatory_status_text" defaultValue={base.regulatory_status_text ?? ""} /></div>
+          <div className="field wide"><label htmlFor="om">What we observed</label><textarea id="om" name="observed_milestone" defaultValue={base.observed_milestone ?? ""} /></div>
+          <div className="field wide"><label htmlFor="nm">What to check next month</label><textarea id="nm" name="next_milestone" defaultValue={base.next_milestone ?? ""} /></div>
           <div className="field wide"><label htmlFor="src">Sources (one per line; dated where possible)</label><textarea id="src" name="sources" defaultValue={base.sources ?? ""} /></div>
-          <div className="field wide"><label htmlFor="mn">Movement note (date, source and what happened; why, for an editorial change)</label><textarea id="mn" name="movement_note" defaultValue={copy ? "" : (row.obs?.movement_note ?? "")} /></div>
+          <div className="field wide"><label htmlFor="mn">Note (why the status changed, if it did)</label><textarea id="mn" name="movement_note" defaultValue={copy ? "" : (row.obs?.movement_note ?? "")} /></div>
           <div className="field"><label htmlFor="ow">Owner (optional)</label>
             <select id="ow" name="owner_user_id" defaultValue=""><option value="">—</option>{data.users.map((u) => <option key={u.id} value={u.id}>{u.display_name}</option>)}</select></div>
           {closed ? (

@@ -5,7 +5,7 @@ import { withUser } from "@/lib/db";
 import { getSolution, options, recordMeta } from "@/lib/queries";
 import { label, loadVocab } from "@/lib/vocab";
 import { safeUrl } from "@/lib/markdown";
-import { Empty, Flash, Readiness, Text, VBadge, VList, type SP } from "@/components/ui";
+import { Empty, Flash, Text, VBadge, VList, type SP } from "@/components/ui";
 import { LinkForm, RecordPanel, Unlink } from "@/components/forms";
 
 export default async function SolutionPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<SP> }) {
@@ -55,9 +55,9 @@ export default async function SolutionPage({ params, searchParams }: { params: P
       <h2>Issues addressed (per-link coverage)</h2>
       {s.issues.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>Issue</th><th>Issue readiness</th><th>Coverage</th><th>Mechanism</th><th>Assumptions / limitations</th><th></th></tr></thead>
+          <thead><tr><th>Issue</th><th>Coverage</th><th>Mechanism</th><th>Assumptions / limitations</th><th></th></tr></thead>
           <tbody>{s.issues.map((i: Record<string, string>) => (
-            <tr key={i.link_id}><td><Link href={`/issues/${i.code}`}>#{i.code} {i.title}</Link></td><td><Readiness v={v} code={i.readiness} /></td>
+            <tr key={i.link_id}><td><Link href={`/issues/${i.code}`}>#{i.code} {i.title}</Link></td>
               <td><span className={`badge cov-${i.coverage}`}>{label(v, "coverage", i.coverage)}</span></td><td className="small">{i.mechanism}</td><td className="small">{i.assumptions} {i.limitations}</td>
               <td>{canEdit && <Unlink kind="solution_issue" id={i.link_id} returnTo={here} />}</td></tr>
           ))}</tbody>

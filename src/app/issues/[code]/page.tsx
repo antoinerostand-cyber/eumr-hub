@@ -6,7 +6,7 @@ import { switchWorkspace, withUser } from "@/lib/db";
 import { getIssue, issueDetail, options, recordMeta } from "@/lib/queries";
 import { label, loadVocab } from "@/lib/vocab";
 import { safeUrl } from "@/lib/markdown";
-import { Empty, Flash, fmtDate, Readiness, Text, VBadge, VList, type SP } from "@/components/ui";
+import { Empty, Flash, fmtDate, Text, VBadge, VList, type SP } from "@/components/ui";
 import { LinkForm, RecordPanel, Unlink } from "@/components/forms";
 import { addLink, createChallenge } from "@/server/actions";
 import { monthView, resolveMonth, stageTerms } from "@/lib/monthly";
@@ -31,7 +31,6 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   const { issue: i, detail: d, meta, v, opt, mv, terms } = data;
   const activeQs = mv ? mv.rows.filter((r) => r.parent === i.code) : [];
   const stLabel = (c: string) => terms.stages.find((x) => x.code === c);
-  const vLabel = (c: string) => terms.verdicts.find((x) => x.code === c)?.label ?? c;
   const here = `/issues/${i.code}`;
   const canEdit = Number(meta?.my_level) >= 2;
   const roleOrder = (v.get("stakeholder_role") ?? []).map((t) => t.code);
@@ -40,7 +39,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
       <p className="small"><Link href="/issues">Issues</Link> / {i.community}</p>
       <h1><span className="code">#{i.code}</span> {i.title}</h1>
       {!i.active && <p className="retired-banner"><strong>No longer an active {i.workspace === "coal" ? "coal" : "oil & gas"} issue.</strong> {i.retired_note} Its reviews and links are kept below as history and are not counted in charts.</p>}
-      <p className="lede">27 Nov baseline readiness: <Readiness v={v} code={i.readiness} approval={i.readiness_approval} /> · Lead community: <Link href={`/communities/${i.community_code}`}>{i.community}</Link>
+      <p className="lede">Lead community: <Link href={`/communities/${i.community_code}`}>{i.community}</Link>
         {d.contributing.length > 0 && <> · Contributing: {d.contributing.map((c) => c.name).join(", ")}</>}
         {" "}· Impact {i.impact ?? "n/a"} · Effort {i.effort ?? "n/a"}</p>
       <Flash sp={sp} />
@@ -68,7 +67,6 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
 
           <h2>Current assessment</h2>
           <dl className="kv">
-            <dt>Editorial readiness</dt><dd><Readiness v={v} code={i.readiness} approval={i.readiness_approval} /> <span className="small muted">(reviewed judgement for the stated scope; not an average of sub-issues)</span></dd>
             <dt>Evidence state</dt><dd>{i.evidence_state ?? <span className="unknown">not recorded</span>}</dd>
             <dt>Evidence and candidate approaches</dt><dd><Text md>{i.evidence_narrative}</Text></dd>
             <dt>What remains unproven</dt><dd><Text md>{i.unproven}</Text></dd>
@@ -82,12 +80,11 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
       <h2>Active questions — implementation {mv?.period ?? ""} ({activeQs.length})</h2>
       {activeQs.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>ID</th><th>Question and success criterion</th><th>Stage · setting</th><th>Full-test verdict</th><th>Next milestone</th><th>vs {mv?.prevPeriod}</th></tr></thead>
+          <thead><tr><th>ID</th><th>Question and success criterion</th><th>Status · setting</th><th>Next to check</th><th>vs {mv?.prevPeriod}</th></tr></thead>
           <tbody>{activeQs.map((q) => { const s2 = stLabel(q.stage); return (
             <tr key={q.code}><td className="code"><Link href={`/questions/${q.code}?month=${mv!.period}`}>{q.code}</Link></td>
               <td>{q.title}<div className="small muted">{q.criterion}</div></td>
-              <td><span className="badge stage" style={{ background: s2?.fill, color: s2?.text }}>{q.stage} · {s2?.label}</span>{q.obs?.setting && <div className="small">{q.obs.setting}</div>}</td>
-              <td>{vLabel(q.verdict)}{q.openCondition && <> <span className="flag-open">OPEN CONDITION</span></>}</td>
+              <td><span className="badge stage" style={{ background: s2?.fill, color: s2?.text }}>{s2?.label}</span>{q.obs?.setting && <div className="small">{q.obs.setting}</div>}</td>
               <td className="small">{q.obs?.next_milestone}</td><td className="small">{q.comparison}</td></tr>); })}</tbody>
         </table></div>
       ) : <Empty>No active question visible.</Empty>}
@@ -95,11 +92,11 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
       <details>
         <summary>Historical questions — 27 Nov baseline, taxonomy v02 ({d.subIssues.length})</summary>
         <div className="table-wrap"><table>
-          <thead><tr><th>Legacy ID</th><th>Question</th><th>Now part of</th><th>27 Nov readiness</th><th>Maturity</th><th>Evidence</th><th>Basis / limits</th></tr></thead>
+          <thead><tr><th>Legacy ID</th><th>Question</th><th>Now part of</th><th>Maturity</th><th>Evidence</th><th>Basis / limits</th></tr></thead>
           <tbody>{d.subIssues.map((s) => (
             <tr key={s.id}><td className="code"><Link href={`/sub-issues/${s.code}`}>{s.code}</Link></td><td>{s.title}</td>
               <td>{(s.successors as { code: string }[] | null)?.map((x) => <Link key={x.code} href={`/questions/${x.code}`}>{x.code}</Link>) ?? <span className="unknown">not mapped</span>}</td>
-              <td><Readiness v={v} code={s.readiness} /></td><td><VBadge v={v} vocab="maturity" code={s.maturity} /></td><td className="small"><VList v={v} vocab="evidence_quality" codes={s.evidence_quality} /></td>
+              <td><VBadge v={v} vocab="maturity" code={s.maturity} /></td><td className="small"><VList v={v} vocab="evidence_quality" codes={s.evidence_quality} /></td>
               <td className="small">{s.assessment_basis}</td></tr>
           ))}</tbody>
         </table></div>

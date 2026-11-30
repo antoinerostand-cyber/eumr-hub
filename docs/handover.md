@@ -1,5 +1,14 @@
 # Handover — Phase A (private working prototype) + v04 monthly tracking
 
+## Single status scale — status 2026-11-30
+
+One status per question per month: **Open · Candidate solutions · Under validation · Partially resolved · Resolved** (grey = not
+reviewed). Charts, dashboard, PDF and exports show only this scale and the month-on-month movement (progressed / stable / regressed);
+the 27 Nov issue-level readiness and the former stages/verdicts are hidden (kept in the database). November converted with the more
+prudent of the two former ratings — Oil & Gas: Open 3 · Candidate 42 · Under validation 12 · Partially resolved 4 · Resolved 0 ·
+Not assessed 2; Coal: 1 · 41 · 6 · 6 · 0 · 0. Monthly review form: one status + setting + observation + next check + source.
+Tests: `npm test` → **98 passed**; `npm run test:e2e` → **16 passed**.
+
 ## Commission implementing acts — status 2026-11-30
 
 | Requirement | Status |

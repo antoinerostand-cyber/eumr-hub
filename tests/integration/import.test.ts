@@ -65,7 +65,7 @@ describe("workbook import (actual data)", () => {
   });
 
   it("seeds records private/draft with provenance and the SOL-001 pilot without invented outcomes", async () => {
-    const env = await owner((c) => c.query(`select distinct access_level, review_status, publication_state from app.records where import_key is not null`)); // both workspaces
+    const env = await owner((c) => c.query(`select distinct access_level, review_status, publication_state from app.records where source_row is not null`)); // workbook rows, both workspaces
     expect(env.rows).toEqual([{ access_level: "internal", review_status: "draft", publication_state: "not_proposed" }]);
     const prov = await owner((c) => c.query(`select r.source_sheet, r.source_row from app.issues i join app.records r on r.id = i.id where i.code = '03'`));
     expect(prov.rows[0]).toEqual({ source_sheet: "Issue Register", source_row: 4 }); // v04 sheet: header on row 1

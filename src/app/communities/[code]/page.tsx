@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { listActions, listIssues, listOrganisations } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
-import { Empty, Readiness } from "@/components/ui";
+import { Empty } from "@/components/ui";
 
 export default async function CommunityPage({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireUser();
@@ -21,7 +21,7 @@ export default async function CommunityPage({ params }: { params: Promise<{ code
     return { c, issues, related, orgs: await listOrganisations(db, { community: code }), actions: await listActions(db, { community: code, status: "open,in_progress" }), v: await loadVocab(db) };
   });
   if (!data) notFound();
-  const { c, issues, v } = data;
+  const { c, issues } = data;
   return (
     <>
       <p className="small"><Link href="/communities">Communities</Link></p>
@@ -29,8 +29,8 @@ export default async function CommunityPage({ params }: { params: Promise<{ code
       <p className="lede">{c.description ?? "Community description not yet written."} Coordinators: {c.coordinators ?? <span className="unknown">not yet appointed</span>}</p>
       <h2>Lead issues ({issues.length})</h2>
       <div className="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Issue</th><th>Readiness</th><th>Outstanding question (what remains unproven)</th><th>Next test</th></tr></thead>
-        <tbody>{issues.map((i) => <tr key={i.code}><td className="code"><Link href={`/issues/${i.code}`}>{i.code}</Link></td><td>{i.title}</td><td><Readiness v={v} code={i.readiness} approval={i.readiness_approval} /></td><td className="small">{i.unproven}</td><td className="small">{i.next_test}</td></tr>)}</tbody>
+        <thead><tr><th>ID</th><th>Issue</th><th>Outstanding question (what remains unproven)</th><th>Next test</th></tr></thead>
+        <tbody>{issues.map((i) => <tr key={i.code}><td className="code"><Link href={`/issues/${i.code}`}>{i.code}</Link></td><td>{i.title}</td><td className="small">{i.unproven}</td><td className="small">{i.next_test}</td></tr>)}</tbody>
       </table></div>
       <h2>Interfaces with other communities</h2>
       {data.related.length ? <ul>{data.related.map((r) => <li key={r.code}><Link href={`/issues/${r.code}`}>#{r.code} {r.title}</Link> <span className="small muted">({r.community}, {r.relationship})</span></li>)}</ul> : <Empty>None recorded.</Empty>}

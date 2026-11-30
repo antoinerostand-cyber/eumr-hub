@@ -867,3 +867,12 @@ Generated from the live schema (migrations 001–011). Every table in `app` exce
 | `app.instrument_questions` | Instrument ↔ active question, with rationale |
 | `app.commission_cases` | Anonymised case for the Commission: code `CASE-nnn`, question it can settle, description, status (proposed … answered / dropped), unfavourable outcome, data access |
 | `app.instrument_cases` | Instrument ↔ case, with `evidence_state` evidence_available / missing_document / arbitration_requested |
+
+
+## Migration 014 — single status scale
+
+| Object | Meaning |
+|---|---|
+| `observations.readiness` | Status of the question for the month (vocab `readiness`: open, candidate_solutions, under_validation, partially_resolved, resolved); null = not assessed |
+| `observations.impl_code` | Now optional (former implementation stage, kept for history) |
+| `app.derive_readiness(stage, verdict)` | Conversion used for earlier reviews and imports without a status: the more prudent of stage (G→open, D/S→candidate, P→under validation, U→partially resolved, R→resolved) and verdict (N1→open, A2/T3→under validation, D4→partially resolved, E5→resolved) |

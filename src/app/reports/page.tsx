@@ -22,7 +22,7 @@ export default async function ReportsIndex() {
         <a className="btn" href="/export/register" download>Download the register (.xlsx)</a>
       </div>
       <div className="grid2">
-        <div className="card"><h3><Link href="/reports/executive">Executive readiness report</Link></h3><p className="small">Issue overview, community breakdown, pilot progress, critical gaps and actions. No compliance percentage.</p></div>
+        <div className="card"><h3><Link href="/reports/executive">Executive report</Link></h3><p className="small">Issue overview, community breakdown, pilot progress, critical gaps and actions. No compliance percentage.</p></div>
         <div className="card"><h3>One-page issue brief</h3>
           <form action="/reports/go" method="get" className="filters"><label>Issue<select name="issue">{issues.map((i) => <option key={i.code} value={i.code}>#{i.code} {i.title}</option>)}</select></label><button type="submit">Open</button></form></div>
         <div className="card"><h3>Organisation / meeting brief</h3>

@@ -84,31 +84,29 @@ describe("November 2026 baseline, full authorised scope", () => {
     const all = await owner((c) => c.query(`select impl_code, count(*)::int n from app.observations where workspace = 'og' and period = '2026-11' and is_current group by 1`));
     expect(Object.fromEntries(all.rows.map((x) => [x.impl_code, x.n]))).toEqual({ G: 2, D: 14, S: 31, P: 4, U: 15 });
     // oil & gas view: 61 assessed + 2 new questions not yet assessed
-    expect(v.stageCounts).toEqual({ G: 2, D: 14, S: 29, P: 4, U: 12, R: 0, X: 2 });
-    expect(v.verdictCounts).toEqual({ N1: 3, A2: 51, T3: 3, D4: 4, E5: 0, NA: 2 });
+    // single status scale (the more prudent of the former stage and verdict)
+    expect(v.stageCounts).toEqual({ open: 3, candidate_solutions: 42, under_validation: 12, partially_resolved: 4, resolved: 0, X: 2 });
     expect(v.total).toBe(63);
   });
 
   it("claims no monthly progress for the baseline", () => {
     expect(v.comparisons["First observation"]).toBe(61);
-    expect(v.comparisons["Stage changed"] + v.comparisons["Milestone update"]).toBe(0);
+    expect(v.comparisons.Progressed + v.comparisons.Regressed).toBe(0);
   });
 
-  it("regression 07.02: Procedure specified · Accreditation with an open condition (N1)", () => {
+  it("regression 07.02: a procedure exists but no route for the full criterion → Open · Accreditation", () => {
     const r = row(v, "07.02");
-    expect([r.stage, r.obs?.setting, r.verdict, r.openCondition]).toEqual(["S", "Accreditation", "N1", true]);
+    expect([r.stage, r.obs?.setting]).toEqual(["open", "Accreditation"]);
     expect(r.obs?.component_verdicts).toEqual({ "07.02": "A2", "07.03": "N1" });
   });
 
-  it("pilot scope: four questions in fieldwork are two settings, not four pilots", () => {
-    expect(v.fieldwork.questions).toBe(4);
-    expect(v.fieldwork.settings).toEqual([{ setting: "LNG cargo", codes: ["01.01", "02.03", "03.01"] }, { setting: "Alberta retrofit", codes: ["20.01"] }]);
+  it("questions under validation are counted by question, with their distinct settings", () => {
+    expect(v.fieldwork.questions).toBe(12);
+    expect(v.fieldwork.settings.find((x) => x.setting === "LNG cargo")?.codes).toEqual(["01.01", "02.03", "03.01"]);
   });
 
-  it("chart 5: route unresolved 2 and open condition 3 overlap (3 distinct questions)", () => {
-    expect(v.routeUnresolved).toEqual(["04.03", "05.02"]);
-    expect(v.openCondition.sort()).toEqual(["04.03", "05.02", "07.02"]);
-    expect(new Set([...v.routeUnresolved, ...v.openCondition]).size).toBe(3);
+  it("open questions are listed", () => {
+    expect(v.routeUnresolved.sort()).toEqual(["04.03", "05.02", "07.02"]);
   });
 });
 
@@ -116,18 +114,17 @@ describe("December 2026 — synthetic monthly revisit", () => {
   let restrictedId = "";
   beforeAll(async () => {
     await as(U.coordinator, (db) => db.query(`insert into app.review_months(period, status, opened_by) values ($1, 'draft', app.current_user_id())`, [DEC]));
-    // stage change (real event)
-    await review(U.reviewer, "01.01", { impl_code: "U", setting: "LNG cargo", full_test_code: "T3", change_kind: "event", event_date: "2026-12-12",
-      observed_milestone: "SYNTHETIC: cargo ledger completed and inspected", next_milestone: "SYNTHETIC: authority response", sources: "https://example.org/synthetic-1", movement_note: "SYNTHETIC 2026-12-12 ledger inspected" });
-    // same stage, documented milestone
-    await review(U.reviewer, "01.02", { impl_code: "D", setting: "Mixed supply", full_test_code: "A2", change_kind: "event", event_date: "2026-12-05",
-      observed_milestone: "SYNTHETIC: mass-balance template circulated", sources: "https://example.org/synthetic-2", movement_note: "SYNTHETIC template" });
-    // explicit no-change review
-    await review(U.reviewer, "01.03", { impl_code: "S", setting: "EU reporting", full_test_code: "A2", change_kind: "no_new_evidence", movement_note: "No new evidence" });
-    // editorial reclassification (assessment change, not a real-world event)
-    await review(U.reviewer, "02.01", { impl_code: "D", setting: "Annex", full_test_code: "A2", change_kind: "editorial", movement_note: "SYNTHETIC editorial: annex is guidance, not a procedure" });
+    // progressed: under validation → partially resolved
+    await review(U.reviewer, "01.01", { readiness: "partially_resolved", setting: "LNG cargo", change_kind: "no_new_evidence",
+      observed_milestone: "SYNTHETIC: cargo ledger completed and inspected", next_milestone: "SYNTHETIC: authority response", sources: "https://example.org/synthetic-1" });
+    // stable: candidate solutions → candidate solutions
+    await review(U.reviewer, "01.02", { readiness: "candidate_solutions", setting: "Mixed supply", change_kind: "no_new_evidence", observed_milestone: "SYNTHETIC: template circulated" });
+    // regressed: candidate solutions → open
+    await review(U.reviewer, "01.03", { readiness: "open", setting: "EU reporting", change_kind: "no_new_evidence", movement_note: "SYNTHETIC: procedure withdrawn" });
+    // editorial review, same status
+    await review(U.reviewer, "02.01", { readiness: "candidate_solutions", setting: "Annex", change_kind: "editorial", movement_note: "SYNTHETIC editorial: annex is guidance, not a procedure" });
     // restricted observation on the Alberta pilot question, visible only to the researcher
-    restrictedId = await review(U.researcher, "20.01", { impl_code: "U", setting: "SYNTHETIC private retrofit site", full_test_code: "D4", change_kind: "event", event_date: "2026-12-20",
+    restrictedId = await review(U.researcher, "20.01", { readiness: "partially_resolved", setting: "SYNTHETIC private retrofit site", change_kind: "no_new_evidence",
       sources: "https://example.org/private-pilot", movement_note: "SYNTHETIC private commissioning record" }, "restricted");
     // 02.02 is deliberately left unreviewed
     await as(U.coordinator, (db) => db.query(`update app.review_months set status = 'closed' where period = $1`, [DEC]));
@@ -135,20 +132,21 @@ describe("December 2026 — synthetic monthly revisit", () => {
 
   it("classifies each comparison correctly and keeps the missing review visible", async () => {
     const v = await as(U.coordinator, (db) => monthView(db, DEC));
-    expect(row(v, "01.01").comparison).toBe("Stage changed");
-    expect(row(v, "01.01").prev?.impl_code).toBe("P");
-    expect(row(v, "01.02").comparison).toBe("Milestone update");
-    expect(row(v, "01.03").comparison).toBe("No change recorded");
-    expect(row(v, "02.01")).toMatchObject({ comparison: "Stage changed", editorial: true });
+    expect(row(v, "01.01").comparison).toBe("Progressed");
+    expect(row(v, "01.01").prev?.readiness).toBe("under_validation");
+    expect(row(v, "01.02").comparison).toBe("Stable");
+    expect(row(v, "01.03").comparison).toBe("Regressed");
+    expect(row(v, "02.01")).toMatchObject({ comparison: "Stable", editorial: true });
     expect(row(v, "02.02")).toMatchObject({ comparison: "No review", stage: "X", verdict: "NA" });
     expect(v.stageCounts.X).toBe(63 - 4);  // no carry-forward from November
+    expect(v.comparisons).toMatchObject({ Progressed: 1, Stable: 2, Regressed: 1 });
     expect(v.assessed).toBe(4);
   });
 
   it("a hidden assessment cannot be inferred from an X cell or a movement badge", async () => {
     const forCoord = row(await as(U.coordinator, (db) => monthView(db, DEC)), "20.01");
     const forOwner = row(await as(U.researcher, (db) => monthView(db, DEC)), "20.01");
-    expect(forOwner).toMatchObject({ stage: "U", comparison: "Stage changed" });
+    expect(forOwner).toMatchObject({ stage: "partially_resolved", comparison: "Progressed" });
     expect(forCoord).toMatchObject({ stage: "X", comparison: "No review", obs: null });
     // the same as a question nobody reviewed
     const unreviewed = row(await as(U.coordinator, (db) => monthView(db, DEC)), "02.02");
@@ -159,18 +157,18 @@ describe("December 2026 — synthetic monthly revisit", () => {
   });
 
   it("a closed month is frozen; an attributed, dated correction supersedes the record", async () => {
-    await expect(review(U.reviewer, "02.02", { impl_code: "S", full_test_code: "A2", change_kind: "no_new_evidence" })).rejects.toThrow(/closed/);
+    await expect(review(U.reviewer, "02.02", { readiness: "candidate_solutions", change_kind: "no_new_evidence" })).rejects.toThrow(/closed/);
     await expect(as(U.reviewer, (db) => db.query(`update app.observations set setting = 'x' where period = $1`, [DEC]))).rejects.toThrow(/closed/);
     await as(U.reviewer, async (db) => {
       const sub = await qid(db, "01.03");
       const orig = (await db.query(`select id from app.observations where period = $1 and sub_issue_id = $2 and is_current`, [DEC, sub])).rows[0].id;
       await db.query(`update app.observations set is_current = false where id = $1`, [orig]);
       const id = await createRecord(db, "observations", "team");
-      await insertRow(db, "observations", id, { period: DEC, sub_issue_id: sub, impl_code: "S", setting: "EU reporting", full_test_code: "A2", change_kind: "event",
-        event_date: "2026-12-18", sources: "https://example.org/synthetic-3", movement_note: "SYNTHETIC late-found event", corrects_id: orig, correction_reason: "2027-01-03: missed source" });
+      await insertRow(db, "observations", id, { period: DEC, sub_issue_id: sub, readiness: "under_validation", setting: "EU reporting", change_kind: "no_new_evidence",
+        sources: "https://example.org/synthetic-3", movement_note: "SYNTHETIC late-found test", corrects_id: orig, correction_reason: "2027-01-03: missed source" });
     });
     const v = await as(U.coordinator, (db) => monthView(db, DEC));
-    expect(row(v, "01.03")).toMatchObject({ comparison: "Milestone update" });
+    expect(row(v, "01.03")).toMatchObject({ stage: "under_validation", comparison: "Progressed" });
     expect(row(v, "01.03").obs?.corrects_id).toBeTruthy();
     const hist = await owner((c) => c.query(`select count(*)::int n, count(*) filter (where is_current)::int cur from app.observations o join app.sub_issues s on s.id = o.sub_issue_id where s.code = '01.03' and o.period = $1`, [DEC]));
     expect(hist.rows[0]).toEqual({ n: 2, cur: 1 });
@@ -178,8 +176,7 @@ describe("December 2026 — synthetic monthly revisit", () => {
 
   it("November remains reproducible after December activity", async () => {
     const v = await as(U.coordinator, (db) => monthView(db, NOV));
-    expect(v.stageCounts).toEqual({ G: 2, D: 14, S: 29, P: 4, U: 12, R: 0, X: 2 });
-    expect(v.verdictCounts).toEqual({ N1: 3, A2: 51, T3: 3, D4: 4, E5: 0, NA: 2 });
+    expect(v.stageCounts).toEqual({ open: 3, candidate_solutions: 42, under_validation: 12, partially_resolved: 4, resolved: 0, X: 2 });
   });
 
   it("a closed month cannot be reopened, and only coordinators open months", async () => {
@@ -189,13 +186,13 @@ describe("December 2026 — synthetic monthly revisit", () => {
   });
 
   it("comparison rules are pure functions of the two observations", () => {
-    const o = (impl: string, kind = "event") => ({ impl_code: impl, change_kind: kind }) as never;
-    expect(compare(null, o("S")).comparison).toBe("No review");
-    expect(compare(o("X"), o("S")).comparison).toBe("No review");
-    expect(compare(o("S"), null).comparison).toBe("First observation");
-    expect(compare(o("S"), o("X")).comparison).toBe("First observation");
-    expect(compare(o("U"), o("P")).comparison).toBe("Stage changed");
-    expect(compare(o("U", "event"), o("U")).comparison).toBe("Milestone update");
-    expect(compare(o("U", "no_new_evidence"), o("U")).comparison).toBe("No change recorded");
+    const o = (readiness: string | null, kind = "no_new_evidence") => ({ readiness, change_kind: kind }) as never;
+    expect(compare(null, o("open")).comparison).toBe("No review");
+    expect(compare(o(null), o("open")).comparison).toBe("No review");
+    expect(compare(o("open"), null).comparison).toBe("First observation");
+    expect(compare(o("open"), o(null)).comparison).toBe("First observation");
+    expect(compare(o("under_validation"), o("candidate_solutions")).comparison).toBe("Progressed");
+    expect(compare(o("candidate_solutions"), o("candidate_solutions")).comparison).toBe("Stable");
+    expect(compare(o("open"), o("resolved")).comparison).toBe("Regressed");
   });
 });

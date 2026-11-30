@@ -1,5 +1,17 @@
 /** Pure parsing helpers for the workbook importer. No I/O; unit-tested in tests/unit. */
 
+/** Status of a question on the single scale (label or code as written by the platform export); null = not assessed / empty. */
+export const READINESS_LABELS: Record<string, string> = {
+  open: "open", "candidate solutions": "candidate_solutions", candidate_solutions: "candidate_solutions", "under validation": "under_validation",
+  under_validation: "under_validation", "partially resolved": "partially_resolved", partially_resolved: "partially_resolved", resolved: "resolved",
+};
+export function parseReadiness(raw: string | null | undefined): { code: string | null; ok: boolean } {
+  const s = String(raw ?? "").trim().toLowerCase();
+  if (!s || s === "not assessed") return { code: null, ok: true };
+  const code = READINESS_LABELS[s];
+  return code ? { code, ok: true } : { code: null, ok: false };
+}
+
 /** "Status" column of a platform export: "Active" or "Retired — <note>"; undefined when the column is absent. */
 export function parseStatus(raw: string | null | undefined): { active: boolean; retired_note: string | null } | undefined {
   if (raw === undefined) return undefined;

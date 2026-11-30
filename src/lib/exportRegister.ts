@@ -83,10 +83,10 @@ export async function buildRegisterSheets(db: Q, opts: { exportedBy?: string; wo
     name: "Monthly History",
     headers: ["Period key (YYYY-MM|ID)", "Implementation code", "Evidence setting", "Observed implementation milestone", "Next observable milestone",
       "Full-test code", "Evidence basis", "Regulatory status recorded", "Sources (restricted records stay private)", "Review date", "Movement note",
-      "Review owner (optional)", "Change kind", "Event date", "Component verdicts", "Month status"],
+      "Review owner (optional)", "Change kind", "Event date", "Component verdicts", "Month status", "Status"],
     rows: obs.map((o) => [`${o.period}|${o.code}`, o.impl_code, o.setting, o.observed_milestone, o.next_milestone, o.full_test_code, o.evidence_basis,
       o.regulatory_status_text, o.sources, iso(o.review_date), o.movement_note, o.owner_text, o.change_kind, iso(o.event_date),
-      o.component_verdicts ? JSON.stringify(o.component_verdicts) : null, o.month_status ?? "closed"]),
+      o.component_verdicts ? JSON.stringify(o.component_verdicts) : null, o.month_status ?? "closed", label("readiness", o.readiness)]),
     widths: [16, 10, 24, 50, 50, 10, 30, 30, 40, 12, 40, 20, 16, 12, 30, 10],
   };
 
@@ -163,7 +163,7 @@ export async function buildRegisterSheets(db: Q, opts: { exportedBy?: string; wo
 
 /** Coal workspace: the sheets and columns of the coal register (RP_EUMR_Coal_Implementation_Register), re-importable. */
 async function buildCoalSheets(db: Q, opts: { exportedBy?: string }): Promise<SheetSpec[]> {
-  const terms = await rows(db, "select vocab, code, label, fill, text_color from app.vocab_terms where vocab in ('impl_stage','full_test','stakeholder_role') order by vocab, sort_order");
+  const terms = await rows(db, "select vocab, code, label, fill, text_color from app.vocab_terms where vocab in ('impl_stage','full_test','stakeholder_role','readiness') order by vocab, sort_order");
   const label = (vocab: string, code: unknown) => (terms.find((t) => t.vocab === vocab && t.code === code)?.label as string) ?? (code as string);
   const wsRow = (await rows(db, "select verdict_notes, briefing from app.workspaces where key = 'coal'"))[0] ?? {};
   const notes = (wsRow.verdict_notes ?? { stages: {}, verdicts: {} }) as { stages: Record<string, string>; verdicts: Record<string, string> };
@@ -199,9 +199,9 @@ async function buildCoalSheets(db: Q, opts: { exportedBy?: string }): Promise<Sh
       rows: subs.map((q) => [q.code, q.parent, q.community, q.title, q.success_criterion, q.full_test_code, q.scope_text, q.source_ids, "coal"]) },
     { name: "Monthly History", widths: [16, 10, 26, 55, 55, 10, 36, 36, 18, 12, 30, 18, 10, 50, 16, 12],
       headers: ["Period key (YYYY-MM|ID)", "Implementation code", "Evidence setting", "Observed implementation milestone", "Next observable milestone", "Full-test code", "Evidence basis",
-        "Regulatory status recorded", "Source IDs", "Review date", "Movement note", "Review owner (optional)", "Sub-issue ID", "Source URLs", "Change kind", "Event date"],
+        "Regulatory status recorded", "Source IDs", "Review date", "Movement note", "Review owner (optional)", "Sub-issue ID", "Source URLs", "Change kind", "Event date", "Status"],
       rows: obs.map((o) => [`${o.period}|${o.code}`, o.impl_code, o.setting, o.observed_milestone, o.next_milestone, o.full_test_code, o.evidence_basis, o.regulatory_status_text,
-        o.source_ids, iso(o.review_date), o.movement_note, o.owner_text, o.code, o.sources, o.change_kind, iso(o.event_date)]) },
+        o.source_ids, iso(o.review_date), o.movement_note, o.owner_text, o.code, o.sources, o.change_kind, iso(o.event_date), label("readiness", o.readiness)]) },
     { name: "Stakeholder Roles", headers: ["Issue ID", "Stakeholder role", "Organisation ID", "Organisation / group", "Assignment status / scope", "Source IDs"], widths: [8, 22, 12, 40, 50, 16],
       rows: roles.map((r) => [r.issue, label("stakeholder_role", r.role), r.org_id, r.candidate_text, r.contribution, r.source_ids]) },
     { name: "Organisations", headers: ["Organisation ID", "Organisation / group", "Role and engagement boundary", "Source IDs"], widths: [12, 45, 70, 16],

@@ -3,13 +3,13 @@ import { canCreate, requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { listActions, listIssues } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
-import { Empty, filtersFrom, Flash, fmtDate, qs, Readiness, type SP } from "@/components/ui";
+import { Empty, filtersFrom, Flash, fmtDate, qs, type SP } from "@/components/ui";
 
 export default async function ActionsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const f = filtersFrom(sp, ["status", "issue", "community"]);
-  const { rows, issues, v } = await withUser(user.id, async (db) => ({ rows: await listActions(db, f), issues: await listIssues(db, {}), v: await loadVocab(db) }));
+  const { rows, issues } = await withUser(user.id, async (db) => ({ rows: await listActions(db, f), issues: await listIssues(db, {}), v: await loadVocab(db) }));
   return (
     <>
       <h1>Investigation actions</h1>
@@ -35,8 +35,8 @@ export default async function ActionsPage({ searchParams }: { searchParams: Prom
       <h2>Next validation tests recorded on issues</h2>
       <p className="small muted">From the issue register; convert into an action to assign ownership.</p>
       <div className="table-wrap"><table>
-        <thead><tr><th>Issue</th><th>Readiness</th><th>Next evidence / validation test</th><th></th></tr></thead>
-        <tbody>{issues.map((i) => <tr key={i.code}><td><Link href={`/issues/${i.code}`}>#{i.code} {i.title}</Link></td><td><Readiness v={v} code={i.readiness} approval={i.readiness_approval} /></td><td className="small">{i.next_test}</td>
+        <thead><tr><th>Issue</th><th>Next evidence / validation test</th><th></th></tr></thead>
+        <tbody>{issues.map((i) => <tr key={i.code}><td><Link href={`/issues/${i.code}`}>#{i.code} {i.title}</Link></td><td className="small">{i.next_test}</td>
           <td>{canCreate(user) && <Link className="small" href={`/new/action?issue=${i.code}`}>create action</Link>}</td></tr>)}</tbody>
       </table></div>
     </>

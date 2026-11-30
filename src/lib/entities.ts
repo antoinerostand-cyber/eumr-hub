@@ -49,8 +49,6 @@ export const ENTITIES: Record<string, EntitySpec> = {
       A("why_it_matters", "Why it matters"),
       { name: "impact", label: "Impact (1–4, workbook scale)", kind: "ordinal" },
       { name: "effort", label: "Effort (1–4, workbook scale)", kind: "ordinal" },
-      V("readiness", "Editorial readiness (reviewed judgement, not an average of sub-issues)", "readiness"),
-      S("readiness_approval", "Readiness approval", [["provisional", "Provisional"], ["approved", "Approved"]]),
       T("evidence_state", "Evidence state (label)"),
       A("evidence_narrative", "Evidence and candidate approaches"),
       A("unproven", "What remains unproven"),

@@ -6,7 +6,7 @@
  * - Monthly History holds period-specific observations ("2026-11|07.02").
  * - Monthly Detail / Monthly Map are reference outputs: their CACHED values are compared with the app's own results.
  */
-import { parseStatus, splitList } from "./parse";
+import { parseReadiness, parseStatus, splitList } from "./parse";
 import type { LogEntry, Planned, Severity } from "./plan";
 import type { RawRow, SheetData, WorkbookData } from "./read";
 
@@ -204,7 +204,9 @@ export function buildV04Extras(
     seenKeys.set(keyRaw, r.row);
     if (!active.has(k.code)) { L("error", "missing_parent", `Monthly History ${keyRaw}: ${k.code} is not an active question`, r, keyRaw); continue; }
     const impl = S(r, "Implementation code"), verdict = S(r, "Full-test code") ?? "NA";
-    if (!impl || !implCodes.has(impl)) { L("error", "unknown_code", `Monthly History ${keyRaw}: implementation code "${impl}" unknown`, r, keyRaw); continue; }
+    const status = has(r, "Status") ? parseReadiness(S(r, "Status")) : null; // platform export: the single status scale
+    if (status && !status.ok) { L("error", "unknown_code", `Monthly History ${keyRaw}: status "${S(r, "Status")}" unknown`, r, keyRaw); continue; }
+    if (!(status?.code && !impl) && (!impl || !implCodes.has(impl))) { L("error", "unknown_code", `Monthly History ${keyRaw}: implementation code "${impl}" unknown`, r, keyRaw); continue; }
     if (!verdictCodes.has(verdict)) { L("error", "unknown_code", `Monthly History ${keyRaw}: full-test code "${verdict}" unknown`, r, keyRaw); continue; }
     const comps = componentCodes.get(k.code) ?? {};
     const merged = Object.keys(comps).length > 1;
@@ -221,14 +223,14 @@ export function buildV04Extras(
       if (monthStatus[k.period] === "draft" || st === "draft") monthStatus[k.period] = "draft"; else monthStatus[k.period] = st;
     }
     if (!obsByPeriod.has(k.period)) obsByPeriod.set(k.period, new Map());
-    obsByPeriod.get(k.period)!.set(k.code, { impl, verdict, setting: S(r, "Evidence setting"), kind });
+    obsByPeriod.get(k.period)!.set(k.code, { impl: impl ?? "X", verdict, setting: S(r, "Evidence setting"), kind });
     const sources = S(r, "Sources (restricted records stay private)");
     if (/chatgpt\.com\/library/i.test(sources ?? "")) L("info", "private_reference", `${keyRaw}: private ChatGPT library link kept as a private reference`, r, keyRaw);
     plan.push({
       type: "observations", key: keyRaw.trim(), sheet: r.sheet, row: r.row, raw: r.values,
       refs: { sub_issue_id: ["sub_issues", `v03|${k.code}`] },
       values: {
-        period: k.period, impl_code: impl, setting: S(r, "Evidence setting"), observed_milestone: S(r, "Observed implementation milestone"),
+        period: k.period, impl_code: impl, ...(status ? { readiness: status.code } : {}), setting: S(r, "Evidence setting"), observed_milestone: S(r, "Observed implementation milestone"),
         next_milestone: S(r, "Next observable milestone"), full_test_code: verdict,
         component_verdicts: has(r, "Component verdicts") ? S(r, "Component verdicts") : merged && mergeVerdicts(Object.values(comps)) === verdict ? JSON.stringify(comps) : null,
         ...(has(r, "Event date") ? { event_date: isoDate(r.values["Event date"]) } : {}),

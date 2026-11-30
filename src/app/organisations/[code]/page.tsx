@@ -5,7 +5,7 @@ import { withUser } from "@/lib/db";
 import { options, recordMeta } from "@/lib/queries";
 import { label, loadVocab } from "@/lib/vocab";
 import { safeUrl } from "@/lib/markdown";
-import { Empty, Flash, Readiness, Text, type SP } from "@/components/ui";
+import { Empty, Flash, Text, type SP } from "@/components/ui";
 import { LinkForm, RecordPanel, Unlink } from "@/components/forms";
 
 export default async function OrgPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<SP> }) {
@@ -52,7 +52,7 @@ export default async function OrgPage({ params, searchParams }: { params: Promis
           <div>{data.communities.map((c) => <span key={c.link_id} className="badge" style={{ marginRight: 4 }}>{c.name} {canEdit && <Unlink kind="org_community" id={c.link_id} returnTo={here} />}</span>)}</div>
           {canCreate(user) && <LinkForm kind="org_community" a={o.id} options={data.commOpts} returnTo={here} label="Add community" />}
           <h2>Relevant issues ({data.issues.length})</h2>
-          <ul className="small">{data.issues.map((i) => <li key={i.link_id}><Link href={`/issues/${i.code}`}>#{i.code} {i.title}</Link> <Readiness v={v} code={i.readiness} /> {canEdit && <Unlink kind="org_issue" id={i.link_id} returnTo={here} />}</li>)}</ul>
+          <ul className="small">{data.issues.map((i) => <li key={i.link_id}><Link href={`/issues/${i.code}`}>#{i.code} {i.title}</Link> {canEdit && <Unlink kind="org_issue" id={i.link_id} returnTo={here} />}</li>)}</ul>
           {canCreate(user) && <LinkForm kind="org_issue" a={o.id} options={data.issueOpts} returnTo={here} label="Add issue" />}
           <h2>Role mapping (exact matches / curator links)</h2>
           {data.roles.length ? <ul className="small">{data.roles.map((r) => <li key={r.link_id}>#{r.issue_code} {label(v, "stakeholder_role", r.role)} <span className="muted">({r.match_basis}: “{r.matched_text}”)</span> — {r.contribution}</li>)}</ul> : <Empty>No role row names this entry exactly. Ambiguous names are listed in the import log for curator decision.</Empty>}

@@ -1,7 +1,7 @@
 /* Print-ready report rendering shared by live reports and saved snapshots. */
 import type { Report } from "@/lib/reports";
 import { label, labels, type VocabMap } from "@/lib/vocab";
-import { GapsChart, ImplementationMap, StageByCommunity } from "./monthCharts";
+import { ImplementationMap, MovementChart, StageByCommunity } from "./monthCharts";
 import { monthStory, type MonthRow, type MonthView, type Term } from "@/lib/monthly";
 
 type R = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -24,8 +24,8 @@ export function ReportView({ report, v, audience, narrative, snapshot }: { repor
       {report.template === "issue" && <IssueBrief d={d} v={v} />}
       {report.template === "executive" && <Executive d={d} v={v} />}
       {report.template === "organisation" && <OrgBrief d={d} v={v} />}
-      <h2>Legend</h2>
-      <dl className="kv small">{(v.get("readiness") ?? []).map((t) => [<dt key={t.code + "t"}>{t.label}</dt>, <dd key={t.code + "d"}>{t.definition}</dd>])}</dl>
+      <h2>Legend — status of a question</h2>
+      <dl className="kv small">{(v.get("readiness") ?? []).filter((t) => t.code !== "not_assessed").map((t) => [<dt key={t.code + "t"}>{t.label}</dt>, <dd key={t.code + "d"}>{t.definition}</dd>])}</dl>
     </article>
   );
 }
@@ -38,21 +38,18 @@ function IssueBrief({ d, v }: { d: R; v: VocabMap }) {
       <p><strong>#{i.code} {i.title}</strong> — lead community: {i.community}. {U(i.definition)}</p>
       <p><strong>Scope:</strong> {U(i.assessment_scope)}</p>
       <p><strong>Legal basis / crosswalk:</strong> {d.requirements.length ? d.requirements.map((q: R) => `${q.instrument} ${q.provision} (${q.coverage_status})`).join("; ") : "No provision mapped; legal crosswalk outstanding."}</p>
-      <h2>Current readiness and rationale</h2>
-      <p><strong>{label(v, "readiness", i.readiness)}</strong> ({i.readiness_approval}) · evidence state: {U(i.evidence_state)} · impact {i.impact ?? "n/a"} · effort {i.effort ?? "n/a"}</p>
+      <h2>Evidence so far</h2>
+      <p>Evidence state: {U(i.evidence_state)} · impact {i.impact ?? "n/a"} · effort {i.effort ?? "n/a"}</p>
       <p>{U(i.evidence_narrative)}</p>
       <h2>What remains unproven</h2><p>{U(i.unproven)}</p>
       {d.activeQs?.length > 0 && <>
         <h2>Active questions — implementation {d.period}</h2>
-        <table><thead><tr><th>ID</th><th>Question</th><th>Stage · setting</th><th>Full-test verdict</th><th>Next milestone</th></tr></thead>
+        <table><thead><tr><th>ID</th><th>Question</th><th>Status · setting</th><th>Next to check</th></tr></thead>
           <tbody>{(d.activeQs as MonthRow[]).map((q) => <tr key={q.code}><td className="code">{q.code}</td><td>{q.title}<div className="small muted">{q.criterion}</div></td>
             <td>{(d.terms.stages as Term[]).find((x) => x.code === q.stage)?.label}{q.obs?.setting ? ` · ${q.obs.setting}` : ""}</td>
-            <td>{(d.terms.verdicts as Term[]).find((x) => x.code === q.verdict)?.label}{q.openCondition ? " — OPEN CONDITION" : ""}</td><td className="small">{q.obs?.next_milestone}</td></tr>)}</tbody></table>
+            <td className="small">{q.obs?.next_milestone}</td></tr>)}</tbody></table>
       </>}
-      <h2>Historical sub-issues (27 Nov baseline, taxonomy v02)</h2>
-      <table><thead><tr><th>ID</th><th>Question</th><th>Validation test</th><th>Readiness</th><th>Maturity / evidence / regulatory</th></tr></thead>
-        <tbody>{d.subIssues.map((s: R) => <tr key={s.code}><td className="code">{s.code}</td><td>{s.title}</td><td className="small">{s.success_criterion}</td><td>{label(v, "readiness", s.readiness)}</td>
-          <td className="small">{label(v, "maturity", s.maturity)}; {labels(v, "evidence_quality", s.evidence_quality)}; {label(v, "regulatory_status", s.regulatory_status)}</td></tr>)}</tbody></table>
+
       <h2>Approaches and evidence</h2>
       {d.solutions.length ? <table><thead><tr><th>ID</th><th>Approach</th><th>Coverage</th><th>Maturity</th><th>Regulatory</th><th>Gap</th></tr></thead>
         <tbody>{d.solutions.map((s: R) => <tr key={s.code}><td className="code">{s.code}</td><td>{s.title}{s.is_research_lead ? " (research lead)" : ""}</td><td>{label(v, "coverage", s.coverage)}</td><td>{label(v, "maturity", s.maturity)}</td><td>{label(v, "regulatory_status", s.regulatory_status)}</td><td className="small">{s.gap_next_step}</td></tr>)}</tbody></table>
@@ -72,37 +69,29 @@ function IssueBrief({ d, v }: { d: R; v: VocabMap }) {
 }
 
 function Executive({ d, v }: { d: R; v: VocabMap }) {
-  const states = (v.get("readiness") ?? []).filter((t) => t.code !== "not_assessed");
-  const comms = [...new Set((d.issues as R[]).map((i) => i.community))];
   return (
     <>
       <h2>Mission</h2>
       <p>Connect existing research, regulation, industrial experience and pilots to support effective EUMR implementation and real methane reductions; identify genuine gaps rather than prove a predetermined conclusion.</p>
-      <h2>Readiness overview ({d.issues.length} issues)</h2>
-      <table><thead><tr><th>Community</th>{states.map((s) => <th key={s.code} className="num">{s.label}</th>)}<th className="num">Total</th></tr></thead>
-        <tbody>{comms.map((c) => {
-          const its = (d.issues as R[]).filter((i) => i.community === c);
-          return <tr key={c}><th>{c}</th>{states.map((s) => <td key={s.code} className="num">{its.filter((i) => i.readiness === s.code).length}</td>)}<td className="num">{its.length}</td></tr>;
-        })}</tbody></table>
-      <p className="small muted">Counts of distinct issue IDs. No compliance percentage is computed.</p>
       {d.month && (() => {
         const mv = d.month as MonthView; const tt = d.terms as { stages: Term[]; verdicts: Term[] };
         const st = monthStory(mv, (c) => tt.stages.find((x) => x.code === c)?.label ?? c);
         return <>
-          <h2>Implementation by sub-issue — {mv.period}</h2>
+          <h2>Status of each question — {mv.period}</h2>
+          <p className="small muted">One status per question. No compliance percentage is computed.</p>
           <p className="story">{st.map}</p>
           <ImplementationMap v={mv} t={tt} link={false} />
           <h3>By lead community</h3>
           <StageByCommunity v={mv} t={tt} />
-          <h3>Route unresolved versus open condition</h3>
+          <h3>Movement since the previous month</h3>
           <p className="story">{st.gaps}</p>
-          <GapsChart v={mv} t={tt} />
+          <MovementChart v={mv} t={tt} />
           <p className="small">{st.fieldwork}</p>
         </>;
       })()}
       <h2>Issues</h2>
-      <table><thead><tr><th>ID</th><th>Issue</th><th>Readiness</th><th className="num">Impact</th><th className="num">Effort</th><th>Critical gap</th></tr></thead>
-        <tbody>{(d.issues as R[]).map((i) => <tr key={i.code}><td className="code">{i.code}</td><td>{i.title}</td><td>{label(v, "readiness", i.readiness)}</td><td className="num">{i.impact ?? "n/a"}</td><td className="num">{i.effort ?? "n/a"}</td><td className="small">{i.unproven}</td></tr>)}</tbody></table>
+      <table><thead><tr><th>ID</th><th>Issue</th><th className="num">Impact</th><th className="num">Effort</th><th>Critical gap</th></tr></thead>
+        <tbody>{(d.issues as R[]).map((i) => <tr key={i.code}><td className="code">{i.code}</td><td>{i.title}</td><td className="num">{i.impact ?? "n/a"}</td><td className="num">{i.effort ?? "n/a"}</td><td className="small">{i.unproven}</td></tr>)}</tbody></table>
       <h2>Evidence and pilot progress</h2>
       <ul>{(d.pilots as R[]).map((p) => <li key={p.code}>{p.code} {p.title}: {label(v, "maturity", p.maturity)}, {labels(v, "evidence_quality", p.evidence_quality)}, {label(v, "regulatory_status", p.regulatory_status)}; written decisions: {p.decision_count}; results {p.results_status.replaceAll("_", " ")}.</li>)}</ul>
       <p>Sources recorded: {d.dash.totals.sources}; evidence items: {d.dash.totals.evidence}; documented regulatory decisions: {d.dash.totals.decisions}.</p>
@@ -120,8 +109,8 @@ function OrgBrief({ d, v }: { d: R; v: VocabMap }) {
       <h2>Organisation</h2>
       <p><strong>{o.name}</strong> ({o.category}; {o.entity_kind}). Engagement status: {o.engagement_status}. Listing does not imply participation.</p>
       <h2>Relevant issues</h2>
-      <table><thead><tr><th>ID</th><th>Issue</th><th>Readiness</th><th>Engagement question (what remains unproven)</th></tr></thead>
-        <tbody>{(d.issues as R[]).map((i) => <tr key={i.code}><td className="code">{i.code}</td><td>{i.title}</td><td>{label(v, "readiness", i.readiness)}</td><td className="small">{i.unproven}</td></tr>)}</tbody></table>
+      <table><thead><tr><th>ID</th><th>Issue</th><th>Engagement question (what remains unproven)</th></tr></thead>
+        <tbody>{(d.issues as R[]).map((i) => <tr key={i.code}><td className="code">{i.code}</td><td>{i.title}</td><td className="small">{i.unproven}</td></tr>)}</tbody></table>
       <h2>Roles suggested for this organisation</h2>
       {(d.roles as R[]).length ? <ul>{(d.roles as R[]).map((r) => <li key={r.id}>#{r.issue_code} {label(v, "stakeholder_role", r.role)} — {r.contribution}</li>)}</ul> : <p className="unknown">No exact role mapping.</p>}
       <h2>Related solutions</h2>

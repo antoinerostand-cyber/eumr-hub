@@ -42,7 +42,6 @@ export default async function QuestionPage({ params, searchParams }: { params: P
   if ("legacyOnly" in data) redirect(`/sub-issues/${code}`);
   const { q, mv, row, t } = data;
   const st = (c: string) => t.stages.find((x) => x.code === c);
-  const vl = (c: string) => t.verdicts.find((x) => x.code === c)?.label ?? c;
   const o = row?.obs ?? null;
   const isReviewer = user.roles.some((r) => ["reviewer", "researcher", "coordinator"].includes(r));
   const stage = st(row?.stage ?? "X");
@@ -59,31 +58,26 @@ export default async function QuestionPage({ params, searchParams }: { params: P
         <div className="grow">
           <dl className="kv">
             <dt>Success criterion</dt><dd><Text>{q.success_criterion}</Text></dd>
-            <dt>Status code (question)</dt><dd>{q.full_test_code ? `${q.full_test_code} · ${vl(q.full_test_code)}` : <span className="unknown">not recorded</span>}</dd>
             {q.evidence_basis && <><dt>Evidence quality / basis</dt><dd><Text>{q.evidence_basis}</Text></dd></>}
             {q.regulatory_status_text && <><dt>Regulatory status (recorded)</dt><dd><Text>{q.regulatory_status_text}</Text></dd></>}
             {q.assessment_text && <><dt>Assessment and remaining evidence</dt><dd><Text>{q.assessment_text}</Text></dd></>}
             {q.source_urls && <><dt>Review sources</dt><dd><SourceList text={q.source_urls} /></dd></>}
             {q.potential_contributors && <><dt>Potential contributors</dt><dd><Text>{q.potential_contributors}</Text></dd></>}
-            {data.components.length > 1 && <><dt>Merged components</dt><dd className="small">This question merges {data.components.map((c) => c.code).join(" + ")} (taxonomy v02). Each criterion is retained below; the full-test verdict is the lower supported component verdict, and an unassessed component gives NA.</dd></>}
+            {data.components.length > 1 && <><dt>Merged components</dt><dd className="small">This question merges {data.components.map((c) => c.code).join(" + ")} (taxonomy v02). Each original criterion is retained below.</dd></>}
           </dl>
 
           <h2>{mv ? `Implementation ${mv.period}` : "Implementation"}{mv?.status === "draft" ? " (draft month)" : ""}</h2>
           {row ? (
             <>
-              <p><span className="badge stage" style={{ background: stage?.fill, color: stage?.text, fontSize: 14 }}>{row.stage} · {stage?.label}</span>{o?.setting && <> · <strong>{o.setting}</strong></>}
-                {" "}· Full-test verdict: <strong>{row.verdict} · {vl(row.verdict)}</strong>{row.openCondition && <> <span className="flag-open">OPEN CONDITION</span></>}</p>
-              <p className="cmp">Comparison with {mv!.prevPeriod}: {row.comparison}{row.comparison === "Stage changed" && row.prev ? ` (${st(row.prev.impl_code)?.label} → ${stage?.label})` : ""}{row.editorial ? " · editorial reclassification" : ""}</p>
+              <p><span className="badge stage" style={{ background: stage?.fill, color: stage?.text, fontSize: 14 }}>{stage?.label}</span>{o?.setting && <> · <strong>{o.setting}</strong></>}</p>
+              <p className="cmp">Compared with {mv!.prevPeriod}: {row.comparison}{(row.comparison === "Progressed" || row.comparison === "Regressed") && row.prev ? ` (${st(row.prev.readiness ?? "X")?.label} → ${stage?.label})` : ""}</p>
               {o ? (
                 <dl className="kv">
-                  <dt>Observed milestone</dt><dd><Text>{o.observed_milestone}</Text></dd>
-                  <dt>Next observable milestone</dt><dd><Text>{o.next_milestone}</Text></dd>
-                  <dt>Evidence basis</dt><dd><Text>{o.evidence_basis}</Text></dd>
-                  <dt>Regulatory status</dt><dd><Text>{o.regulatory_status_text}</Text></dd>
+                  <dt>What we observed</dt><dd><Text>{o.observed_milestone}</Text></dd>
+                  <dt>What to check next</dt><dd><Text>{o.next_milestone}</Text></dd>
                   <dt>Sources</dt><dd><SourceList text={o.sources} /></dd>
                   <dt>Review date</dt><dd>{o.review_date ?? <span className="unknown">not recorded</span>}{o.reviewer_name ? ` · recorded by ${o.reviewer_name}` : ""}{o.owner_name || o.owner_text ? ` · owner ${o.owner_name ?? o.owner_text}` : ""}</dd>
-                  <dt>Change</dt><dd>{o.change_kind.replaceAll("_", " ")}{o.event_date ? ` · event ${o.event_date}` : ""} — <Text>{o.movement_note}</Text></dd>
-                  {o.component_verdicts && <><dt>Component verdicts</dt><dd>{Object.entries(o.component_verdicts).map(([k, val]) => `${k}: ${val} ${vl(val)}`).join(" · ")}</dd></>}
+                  {o.movement_note && <><dt>Note</dt><dd><Text>{o.movement_note}</Text></dd></>}
                   {o.corrects_id && <><dt>Correction</dt><dd>Corrected record: {o.correction_reason}</dd></>}
                 </dl>
               ) : <Empty>No review recorded for {mv!.period}{" "}(not assessed). Nothing is carried forward from an earlier month.</Empty>}
@@ -94,14 +88,13 @@ export default async function QuestionPage({ params, searchParams }: { params: P
           <h2>Monthly history</h2>
           {data.history.length ? (
             <div className="table-wrap"><table>
-              <thead><tr><th>Month</th><th>Stage · setting</th><th>Verdict</th><th>Observed / next milestone</th><th>Change</th><th>Recorded</th></tr></thead>
+              <thead><tr><th>Month</th><th>Status · setting</th><th>Observed / next to check</th><th>Movement</th><th>Recorded</th></tr></thead>
               <tbody>{data.history.map((h, k) => {
                 const prev = data.history.find((x) => x.is_current && x.period === prevPeriod(h.period)) ?? null;
                 const cmp = h.is_current ? compare(h, prev).comparison : "superseded";
                 return (
                   <tr key={k} style={h.is_current ? {} : { opacity: 0.6 }}><td>{h.period}{!h.is_current && <div className="small">superseded by a correction</div>}</td>
-                    <td><span className="badge stage" style={{ background: st(h.impl_code)?.fill, color: st(h.impl_code)?.text }}>{h.impl_code} · {st(h.impl_code)?.label}</span><div className="small">{h.setting}</div></td>
-                    <td>{h.full_test_code}</td><td className="small">{h.observed_milestone}<div className="muted">Next: {h.next_milestone}</div></td>
+                    <td><span className="badge stage" style={{ background: st(h.readiness ?? "X")?.fill, color: st(h.readiness ?? "X")?.text }}>{st(h.readiness ?? "X")?.label}</span><div className="small">{h.setting}</div></td><td className="small">{h.observed_milestone}<div className="muted">Next: {h.next_milestone}</div></td>
                     <td className="small">{cmp}{h.corrects_id ? ` · correction: ${h.correction_reason}` : ""}<div className="muted">{h.movement_note}</div></td>
                     <td className="small">{new Date(h.recorded_at).toISOString().slice(0, 10)}{h.reviewer_name ? ` · ${h.reviewer_name}` : ""}</td></tr>
                 );
@@ -119,10 +112,10 @@ export default async function QuestionPage({ params, searchParams }: { params: P
           <h2>Components and lineage (taxonomy v02 → v03)</h2>
           {data.components.length ? (
             <div className="table-wrap"><table>
-              <thead><tr><th>Legacy ID</th><th>Original question and test</th><th>27 Nov label</th><th>v03 review</th></tr></thead>
+              <thead><tr><th>Legacy ID</th><th>Original question and test</th><th>Review note</th></tr></thead>
               <tbody>{data.components.map((c) => (
                 <tr key={c.code}><td className="code"><Link href={`/sub-issues/${c.code}`}>{c.code}</Link></td><td>{c.title}<div className="small muted">{c.success_criterion}</div></td>
-                  <td className="small">{c.label_27nov}</td><td className="small"><strong>{c.final_code} · {vl(c.final_code)}</strong> — {c.reasoning}</td></tr>
+                  <td className="small">{c.reasoning}</td></tr>
               ))}</tbody>
             </table></div>
           ) : <Empty>No legacy predecessor.</Empty>}

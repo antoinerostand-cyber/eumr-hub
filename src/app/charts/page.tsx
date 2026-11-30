@@ -3,17 +3,17 @@ import { requireUser } from "@/lib/auth";
 import { requestWorkspace, withUser } from "@/lib/db";
 import { actorRows } from "@/lib/actors";
 import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
-import { GapsChart, FamilyStages, ImplementationMap, MonthTable, RoleMatrixV04, StageByCommunity } from "@/components/monthCharts";
+import { FamilyStages, ImplementationMap, MonthTable, MovementChart, RoleMatrixV04, StageByCommunity } from "@/components/monthCharts";
 import { MonthPicker } from "@/components/MonthPicker";
 import { PrintButton } from "@/components/PrintButton";
 import { qs, type SP } from "@/components/ui";
 
 const CHARTS = [
-  { id: "1", title: "EUMR implementation by sub-issue" },
-  { id: "2", title: "Implementation stage by lead community" },
+  { id: "1", title: "Status of each question" },
+  { id: "2", title: "Status by lead community" },
   { id: "3", title: "Actor families and proposed roles (issue level)" },
-  { id: "4", title: "Implementation stage of the questions each actor family is involved in" },
-  { id: "5", title: "Route unresolved versus open condition" },
+  { id: "4", title: "Status of the questions each actor family is involved in" },
+  { id: "5", title: "Movement since the previous month" },
 ] as const;
 
 export default async function ChartsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -38,7 +38,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
     "2": <StageByCommunity v={v} t={t} />,
     "3": <RoleMatrixV04 rows={data.rows} issueCount={data.issueCount} />,
     "4": <FamilyStages v={v} t={t} rows={data.rows} />,
-    "5": <GapsChart v={v} t={t} />,
+    "5": <MovementChart v={v} t={t} />,
   };
   const story: Record<string, string> = { "1": st.map, "2": st.community, "3": "Issue-level map of who is proposed for each role. It is a static baseline, not a monthly measure.", "4": st.fieldwork, "5": st.gaps };
   return (
@@ -80,8 +80,8 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
       <section className="chart-section small muted">
         <h2>Notes</h2>
         <ul>
-          <li>Colour = implementation stage for the month (G Route unresolved · D Design proposed · S Procedure specified · P Fieldwork in progress · U Used in a named setting · R Routine across target scope · X Not assessed). The full-test verdict (N1–E5, NA) is assessed independently and never converted from the stage.</li>
-          <li>Comparison uses the immediately preceding calendar month only; nothing is carried forward into an unreviewed month.</li>
+          <li>Colour = status of the question for the month, on one scale: Open · Candidate solutions · Under validation · Partially resolved · Resolved (Resolved requires regulatory acceptance where it is needed); grey = not reviewed this month.</li>
+          <li>Movement compares each question with the immediately preceding calendar month (progressed / stable / regressed); nothing is carried forward into an unreviewed month.</li>
           <li>Counts are distinct active questions visible to the author of this pack. Questions in fieldwork are not pilots: several can belong to one pilot.</li>
           <li>Actor families are a provisional grouping of the role map ({ws === "coal" ? "coal register, 30 Nov" : "27 Nov baseline"}).</li>
         </ul>

@@ -28,14 +28,14 @@ export default async function MonthQueue({ params, searchParams }: { params: Pro
       <Flash sp={sp.saved === "closed" ? {} : sp} />
       {sp.saved === "closed" && <p className="flash ok">Month closed. Its records are now frozen; amendments are dated corrections.</p>}
       <p className="lede">Reference column: {v.prevPeriod}{v.prevStatus ? "" : " (no review on record)"}. Copying last month into a draft does not mark a question reviewed; only saving a review does.</p>
-      <p><strong>{reviewed}</strong> reviewed · <strong>{outstanding}</strong> outstanding of {v.total}. {v.comparisons["Stage changed"]} stage change(s) · {v.comparisons["Milestone update"]} milestone update(s) · {v.comparisons["No change recorded"]} no change · {v.comparisons["First observation"]} first observation(s).</p>
+      <p><strong>{reviewed}</strong> reviewed · <strong>{outstanding}</strong> outstanding of {v.total}. {v.comparisons.Progressed} progressed · {v.comparisons.Stable} stable · {v.comparisons.Regressed} regressed · {v.comparisons["First observation"]} first observation(s).</p>
       <div className="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Question</th><th>{v.prevPeriod}: stage · setting</th><th>{v.prevPeriod}: next milestone (to check)</th><th>{period}</th><th>Comparison</th><th></th></tr></thead>
+        <thead><tr><th>ID</th><th>Question</th><th>{v.prevPeriod}: status · setting</th><th>{v.prevPeriod}: next milestone (to check)</th><th>{period}</th><th>Comparison</th><th></th></tr></thead>
         <tbody>{v.rows.map((r) => (
           <tr key={r.code}><td className="code"><Link href={`/questions/${r.code}?month=${period}`}>{r.code}</Link></td><td>{r.title}</td>
-            <td className="small">{r.prev ? <><span className="badge stage" style={{ background: st(r.prev.impl_code)?.fill, color: st(r.prev.impl_code)?.text }}>{r.prev.impl_code}</span> {r.prev.setting}</> : <span className="unknown">no review</span>}</td>
+            <td className="small">{r.prev?.readiness ? <><span className="badge stage" style={{ background: st(r.prev.readiness)?.fill, color: st(r.prev.readiness)?.text }}>{st(r.prev.readiness)?.label}</span> {r.prev.setting}</> : <span className="unknown">no review</span>}</td>
             <td className="small">{r.prev?.next_milestone ?? ""}</td>
-            <td className="small">{r.obs ? <><span className="badge stage" style={{ background: st(r.stage)?.fill, color: st(r.stage)?.text }}>{r.stage} · {st(r.stage)?.label}</span> {r.obs.setting}</> : <span className="badge warn">not reviewed</span>}</td>
+            <td className="small">{r.obs ? <><span className="badge stage" style={{ background: st(r.stage)?.fill, color: st(r.stage)?.text }}>{st(r.stage)?.label}</span> {r.obs.setting}</> : <span className="badge warn">not reviewed</span>}</td>
             <td className="small">{r.comparison}{r.editorial ? " · editorial" : ""}</td>
             <td>{canSeeDraft && <Link className="small" href={`/monthly/${period}/${r.code}`}>{v.status === "closed" ? "correct" : r.obs ? "edit" : "review"}</Link>}</td></tr>
         ))}</tbody>
@@ -43,7 +43,7 @@ export default async function MonthQueue({ params, searchParams }: { params: Pro
       {v.status === "draft" && user.roles.includes("coordinator") && (
         <form action={closeMonth} className="card" style={{ marginTop: 12 }}>
           <input type="hidden" name="period" value={period} />
-          <p><strong>Close {period}.</strong> {reviewed}/{v.total} reviewed. Unreviewed questions stay “Not assessed” (X); nothing is carried forward.</p>
+          <p><strong>Close {period}.</strong> {reviewed}/{v.total} reviewed. Unreviewed questions stay “Not assessed”; nothing is carried forward.</p>
           {outstanding > 0 && <label><input type="checkbox" name="confirm_partial" value="yes" /> Close with partial coverage ({outstanding} not reviewed)</label>}
           <div className="actions"><button type="submit">Close month</button></div>
         </form>
