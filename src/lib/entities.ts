@@ -56,8 +56,26 @@ export const ENTITIES: Record<string, EntitySpec> = {
       A("investigation_priority", "Investigation priority"),
     ],
   },
+  // active (v03) question: the fields of the v04 "Sub Issues" sheet; taxonomy version defaults to the active one
+  question: {
+    type: "question", table: "sub_issues", label: "Question", code: "sub_issue", titleField: "title", path: (c) => `/questions/${c}`,
+    fields: [
+      { name: "parent_issue_id", label: "Parent issue", kind: "issue", required: true, createOnly: true },
+      { name: "lead_community_id", label: "Lead community", kind: "community" },
+      A("title", "Question", { required: true }),
+      A("success_criterion", "Success criterion"),
+      V("full_test_code", "Full-test verdict (status code)", "full_test"),
+      A("evidence_basis", "Evidence quality / basis"),
+      A("regulatory_status_text", "Regulatory status (recorded)"),
+      A("assessment_text", "Assessment and remaining evidence"),
+      A("source_urls", "Review source URLs (one per line)"),
+      A("potential_contributors", "Potential contributors (text; not confirmed participation)"),
+      { name: "review_date", label: "Review date", kind: "date" },
+    ],
+  },
+  // historical (v02) question, kept for history and old links
   sub_issue: {
-    type: "sub_issue", table: "sub_issues", label: "Question", code: "sub_issue", titleField: "title", path: (c) => `/questions/${c}`,
+    type: "sub_issue", table: "sub_issues", label: "Historical question", code: "sub_issue", titleField: "title", path: (c) => `/sub-issues/${c}`,
     fields: [
       { name: "parent_issue_id", label: "Parent issue", kind: "issue", required: true, createOnly: true },
       T("title", "Question / title", { required: true }),

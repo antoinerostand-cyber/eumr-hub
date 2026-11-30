@@ -34,13 +34,42 @@ const ident = (s: string) => {
 };
 
 async function loadVocab(c: Client): Promise<Vocab> {
-  const res = await c.query<{ vocab: string; raw_value: string; code: string }>("select vocab, raw_value, code from app.vocab_mappings");
+  // explicit raw-value mappings first, then every term's current label (so an app export re-imports cleanly)
+  const res = await c.query<{ vocab: string; raw_value: string; code: string }>(
+    `select vocab, raw_value, code from app.vocab_mappings
+     union all select vocab, label, code from app.vocab_terms t
+       where not exists (select 1 from app.vocab_mappings m where m.vocab = t.vocab and m.raw_value = t.label)`);
   const mappings = new Map<string, Map<string, string>>();
   for (const r of res.rows) {
     if (!mappings.has(r.vocab)) mappings.set(r.vocab, new Map());
-    mappings.get(r.vocab)!.set(r.raw_value, r.code);
+    if (!mappings.get(r.vocab)!.has(r.raw_value)) mappings.get(r.vocab)!.set(r.raw_value, r.code);
   }
   return { mappings };
+}
+
+/** Natural keys used to recognise records created in the platform (no import key yet). */
+const NATURAL_KEYS: Record<string, string[]> = {
+  communities: ["code"], issues: ["code"], sub_issues: ["taxonomy_version", "code"], sources: ["code"], solutions: ["code"],
+  organisations: ["name"], observations: ["period", "sub_issue_id"], sub_issue_lineage: ["legacy_sub_issue_id"],
+  issue_sources: ["issue_id", "source_id"], sub_issue_sources: ["sub_issue_id", "source_id"], solution_sources: ["solution_id", "source_id"],
+  solution_issue_links: ["solution_id", "issue_id"], organisation_issues: ["organisation_id", "issue_id"],
+  organisation_communities: ["organisation_id", "community_id"], pilot_issues: ["pilot_id", "issue_id"], pilot_solutions: ["pilot_id", "solution_id"],
+  precedent_issue_links: ["precedent_id", "issue_id"], issue_links: ["from_issue_id", "to_issue_id", "relationship"],
+  stakeholder_assignment_organisations: ["assignment_id", "organisation_id"],
+};
+
+/** Normalise DB and planned values so equal content compares equal (dates, arrays, json, numbers, empty strings). */
+function same(dbv: unknown, planned: unknown): boolean {
+  const n = (v: unknown): unknown => {
+    if (v === undefined || v === "") return null;
+    if (v instanceof Date) return v.toISOString().slice(0, 10);
+    if (typeof v === "string" && /^[[{]/.test(v.trim())) { try { return n(JSON.parse(v)); } catch { return v; } }
+    if (Array.isArray(v)) return v.map(n);
+    if (v && typeof v === "object") return stableStringify(v);
+    if (typeof v === "number") return String(v);
+    return v;
+  };
+  return stableStringify(n(dbv)) === stableStringify(n(planned));
 }
 
 export async function runImport(opts: { file: string; commit: boolean; connectionString: string; operator?: string }): Promise<ImportSummary> {
@@ -79,7 +108,7 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         }
         for (const m of v04.months) {
           // imported months are completed reviews: stored closed (baseline), never reopened by a refresh
-          await c.query(`insert into app.review_months(period, status, note, closed_at) values ($1, 'closed', 'Imported from the monthly tracker workbook', now()) on conflict (period) do nothing`, [m]);
+          await c.query(`insert into app.review_months(period, status, note, closed_at) values ($1, $2::text, 'Imported from the monthly tracker workbook', case when $2::text = 'closed' then now() end) on conflict (period) do nothing`, [m, v04.monthStatus?.[m] ?? "closed"]);
         }
       }
       const ids = new Map<string, string>(); // type|key -> uuid
@@ -99,8 +128,30 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         }
         if (unresolved) continue;
         const hash = crypto.createHash("sha256").update(stableStringify({ v: p.values, r: p.refs ?? {} })).digest("hex");
-        const prior = ex.get(`${p.type}|${p.key}`);
+        let prior = ex.get(`${p.type}|${p.key}`);
         const cols = Object.keys(resolved);
+        // a record created in the platform has no import key: recognise it by its natural key and adopt it
+        if (!prior && NATURAL_KEYS[p.type] && NATURAL_KEYS[p.type].every((k) => resolved[k] !== undefined)) {
+          const nk = NATURAL_KEYS[p.type];
+          const found = await c.query<{ id: string }>(
+            `select t.id from app.${ident(p.type)} t join app.records r on r.id = t.id where ${nk.map((k, i) => `t.${ident(k)} = $${i + 1}`).join(" and ")}
+             ${p.type === "observations" ? "and t.is_current" : ""} and r.import_key is null limit 1`, nk.map((k) => resolved[k]));
+          if (found.rowCount) {
+            const id = found.rows[0].id;
+            await c.query("update app.records set import_key = $2 where id = $1", [id, p.key]);
+            prior = { record_type: p.type, import_key: p.key, id, import_hash: "", locally_modified: true };
+            ids.set(`${p.type}|${p.key}`, id);
+          }
+        }
+        // identical content already in the database (e.g. re-importing an app export): nothing to do
+        if (prior && prior.import_hash !== hash && cols.length) {
+          const cur = (await c.query(`select ${cols.map(ident).join(", ")} from app.${ident(p.type)} where id = $1`, [prior.id])).rows[0];
+          if (cur && cols.every((k) => same(cur[k], resolved[k]))) {
+            await c.query("update app.records set import_hash = $2 where id = $1", [prior.id, hash]);
+            stats.unchanged++;
+            continue;
+          }
+        }
         if (!prior) {
           const rec = await c.query<{ id: string }>(
             `insert into app.records(record_type, owner_user_id, created_by, updated_by, import_key, import_batch_id, source_sheet, source_row, source_values, import_hash, contains_personal_data)

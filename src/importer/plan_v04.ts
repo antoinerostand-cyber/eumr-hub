@@ -49,7 +49,7 @@ export function adaptV04(wb: WorkbookData): WorkbookData {
 }
 
 export type VocabTerm = { vocab: string; code: string; label: string; fill: string | null; text_color: string | null; definition: string | null; sort_order: number };
-export type V04Meta = { months: string[]; vocabTerms: VocabTerm[]; reconciliation: string[] };
+export type V04Meta = { months: string[]; monthStatus: Record<string, "draft" | "closed">; vocabTerms: VocabTerm[]; reconciliation: string[] };
 
 const VERDICT_ORDER = ["N1", "A2", "T3", "D4", "E5"];
 /** Merge rule: lower assessed verdict; any unassessed required component → NA. */
@@ -185,6 +185,8 @@ export function buildV04Extras(
 
   // ---------------------------------------------------------------- monthly observations
   const months = new Set<string>();
+  const monthStatus: Record<string, "draft" | "closed"> = {};
+  const has = (r: RawRow, h: string) => h in r.values; // optional columns written by the platform's own export
   const seenKeys = new Map<string, number>();
   const obsByPeriod = new Map<string, Map<string, { impl: string; verdict: string; setting: string | null; kind: string }>>();
   for (const r of rows("Monthly History")) {
@@ -204,8 +206,14 @@ export function buildV04Extras(
       L("warning", "conflicting_verdict", `Monthly History ${keyRaw}: verdict ${verdict} differs from merge rule over components ${JSON.stringify(comps)} (${mergeVerdicts(Object.values(comps))}); stored as supplied, flagged for review`, r, keyRaw);
     }
     const note = S(r, "Movement note");
-    const kind = changeKindFromNote(note);
+    const kindCol = has(r, "Change kind") ? S(r, "Change kind") : null;
+    if (kindCol && !["baseline", "no_new_evidence", "event", "editorial"].includes(kindCol)) { L("error", "unknown_code", `Monthly History ${keyRaw}: change kind "${kindCol}" unknown`, r, keyRaw); continue; }
+    const kind = kindCol ?? changeKindFromNote(note);
     months.add(k.period);
+    if (has(r, "Month status")) {
+      const st = S(r, "Month status") === "draft" ? "draft" : "closed";
+      if (monthStatus[k.period] === "draft" || st === "draft") monthStatus[k.period] = "draft"; else monthStatus[k.period] = st;
+    }
     if (!obsByPeriod.has(k.period)) obsByPeriod.set(k.period, new Map());
     obsByPeriod.get(k.period)!.set(k.code, { impl, verdict, setting: S(r, "Evidence setting"), kind });
     const sources = S(r, "Sources (restricted records stay private)");
@@ -216,7 +224,8 @@ export function buildV04Extras(
       values: {
         period: k.period, impl_code: impl, setting: S(r, "Evidence setting"), observed_milestone: S(r, "Observed implementation milestone"),
         next_milestone: S(r, "Next observable milestone"), full_test_code: verdict,
-        component_verdicts: merged && mergeVerdicts(Object.values(comps)) === verdict ? JSON.stringify(comps) : null,
+        component_verdicts: has(r, "Component verdicts") ? S(r, "Component verdicts") : merged && mergeVerdicts(Object.values(comps)) === verdict ? JSON.stringify(comps) : null,
+        ...(has(r, "Event date") ? { event_date: isoDate(r.values["Event date"]) } : {}),
         evidence_basis: S(r, "Evidence basis"), regulatory_status_text: S(r, "Regulatory status recorded"), sources,
         review_date: isoDate(r.values["Review date"]), movement_note: note, change_kind: kind, owner_text: S(r, "Review owner (optional)"),
       },
@@ -269,5 +278,5 @@ export function buildV04Extras(
     L(bad.length ? "warning" : "info", "reconciliation", line);
     reconciliation.push(line);
   }
-  return { months: [...months].sort(), vocabTerms, reconciliation };
+  return { months: [...months].sort(), monthStatus, vocabTerms, reconciliation };
 }

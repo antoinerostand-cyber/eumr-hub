@@ -77,6 +77,27 @@ and the admin are deliberately **not** members and therefore see no seed content
 Real users: as `admin@example.org`, open **Admin → Invite a user**; the one-time invitation link is
 shown on screen (no e-mail is sent). Add the user to groups to give content access.
 
+## The platform is the reference (Excel is an export)
+
+Edit content in the application. To get a workbook: **Reports → Download the register (.xlsx)** (same sheets and
+columns as the v04 tracker, plus all monthly reviews; only the records you may read), or
+
+```bash
+npm run export:register
+```
+
+**Changes** (menu) lists every creation and field change since a date, with before/after values.
+
+Backup (database dump + checksum + Excel copy in `backups/`) and restore, on Windows too:
+
+```bash
+npm run db:backup
+```
+
+```bash
+npx tsx scripts/restore.ts backups/eumr-YYYYmmddTHHMMSSZ.dump --confirm
+```
+
 ## Tests
 
 ```bash
@@ -105,6 +126,6 @@ Latest results: see `docs/handover.md`.
 | `docs/data-dictionary.md` | Every table and column (generated from the schema) |
 | `docs/permissions.md` | Confidentiality model, threat model, permission test matrix |
 | `docs/import.md` | Import procedure, mappings, seed-import report summary |
-| `docs/operations.md` | Backup/restore, environments, revocation, launch checklist |
+| `docs/operations.md` | Backup/restore, register export, environments, revocation, launch checklist |
 | `docs/decisions.md` | Decision log |
 | `deploy/` | Deployment configuration example (not deployed) |

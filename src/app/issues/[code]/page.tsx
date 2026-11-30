@@ -47,7 +47,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
         {canCreate(user) && <Link className="btn secondary" href={`/new/evidence?issue=${i.code}`}>Contribute evidence</Link>}
         {canCreate(user) && <Link className="btn secondary" href={`/new/solution?issue=${i.code}`}>Propose solution</Link>}
         {canCreate(user) && <Link className="btn secondary" href={`/new/action?issue=${i.code}`}>Add investigation action</Link>}
-        {user.roles.includes("coordinator") && <Link className="btn secondary" href={`/new/sub_issue?issue=${i.code}`}>Propose new question</Link>}
+        {user.roles.includes("coordinator") && <Link className="btn secondary" href={`/new/question?issue=${i.code}`}>Propose new question</Link>}
         <Link className="btn secondary" href={`/reports/issue/${i.code}`}>Generate issue brief</Link>
         <a className="btn secondary" href="#challenge">Challenge assessment</a>
       </div>

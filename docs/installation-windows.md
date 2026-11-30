@@ -41,5 +41,41 @@ Autres comptes de démonstration, avec le même mot de passe :
 - `contributor.b@example.org` : contributeur externe ; il ne voit volontairement rien.
 - `admin@example.org` : administrateur ; il gère les comptes mais ne voit pas le contenu.
 
+## 7. L'application est la référence (plus l'Excel)
+- Modifiez le contenu **dans l'application** (bouton *Edit question* sur une question, *Edit issue* sur un enjeu,
+  revue mensuelle…). Chaque modification est conservée avec l'ancienne valeur.
+- Pour obtenir un Excel : menu **Reports** → **Download the register (.xlsx)**. Le fichier a les mêmes onglets et
+  colonnes que le classeur v04.
+- Pour voir ce qui a changé : menu **Changes**, choisissez une date.
+- Ne réimportez pas un ancien Excel pour « mettre à jour » : l'import ne remplace jamais une modification faite
+  dans l'application.
+
+## 8. Sauvegarder et restaurer
+Sauvegarde (à faire régulièrement, et avant chaque mise à jour) — dans l'invite de commandes, dans le dossier
+de l'application :
+
+```bash
+npm run db:backup
+```
+
+Trois fichiers sont créés dans le dossier `backups` : la sauvegarde (`.dump`), son empreinte (`.sha256`) et une
+copie Excel. Copiez-les sur un support privé (pas par e-mail).
+
+Restauration (remplace **toute** la base par la sauvegarde choisie) :
+
+```bash
+npx tsx scripts/restore.ts backups\eumr-AAAAMMJJTHHMMSSZ.dump --confirm
+```
+
+```bash
+npm run db:migrate
+```
+
+Si `pg_dump` est introuvable, indiquez son dossier, par exemple :
+
+```bash
+set PG_BIN=C:\Program Files\PostgreSQL\17\bin
+```
+
 ## En cas de problème
 Faites une capture d'écran de la fenêtre noire et envoyez-la à Claude.

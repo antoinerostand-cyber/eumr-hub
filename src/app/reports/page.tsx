@@ -14,6 +14,13 @@ export default async function ReportsIndex() {
     <>
       <h1>Reports</h1>
       <p className="lede">Deterministic reports generated from authorised structured data (no AI). Each report states scope, status, as-of date, provisional findings and limitations. Public exports are disabled; only approved public releases could ever be published.</p>
+      <div className="card" id="register-export">
+        <h3>Full register (Excel, v04 format)</h3>
+        <p className="small">The platform is the reference. This downloads a copy of the whole register in the same workbook format as the v04 tracker
+          (same sheets and columns, plus every monthly review): issues, active and historical questions, crosswalk, monthly history, dictionaries,
+          stakeholder roles, organisations, solutions and sources. Only records you are allowed to read are included. Re-importing it changes nothing.</p>
+        <a className="btn" href="/export/register" download>Download the register (.xlsx)</a>
+      </div>
       <div className="grid2">
         <div className="card"><h3><Link href="/reports/executive">Executive readiness report</Link></h3><p className="small">Issue overview, community breakdown, pilot progress, critical gaps and actions. No compliance percentage.</p></div>
         <div className="card"><h3>One-page issue brief</h3>

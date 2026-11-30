@@ -12,31 +12,42 @@ No secrets in the repository: `.env` is git-ignored; `.env.example` and `deploy/
 contain placeholders only. The web process needs only `DATABASE_URL` (and `DATABASE_PUBLIC_URL` if public
 pages are ever enabled); `DATABASE_OWNER_URL` belongs to the release/migration job.
 
-## Backup and restore (verified)
+## Backup and restore (verified; Windows, macOS, Linux)
 
 ```bash
-npm run db:backup -- /secure/backup/dir
+npm run db:backup
 ```
 
-Writes `eumr-<UTC timestamp>.dump` (pg_dump custom format, includes schema, data, RLS policies, grants,
-audit and revisions) plus a `.sha256` file, permissions 600. Store encrypted and access-controlled.
+Writes to `backups/` (or `npx tsx scripts/backup.ts --out <folder>`): `eumr-<UTC timestamp>.dump` (pg_dump custom
+format: schema, data, RLS policies, grants, audit and revisions), a `.sha256` checksum and a readable Excel copy of the
+register (`-register.xlsx`, v04 format; `--no-excel` to skip). `pg_dump`/`pg_restore` are found on PATH, in
+`C:\Program Files\PostgreSQL\<version>\bin` (newest first) or in `PG_BIN`. The password is passed through the
+environment, never on the command line. Store backups encrypted and access-controlled, never in git or e-mail.
 
-Restore into a fresh database (roles recreated, empty DB; do **not** run migrations first):
+Restore (replaces the whole database; checksum verified first; requires `DATABASE_ADMIN_URL`):
 
 ```bash
-npm run db:setup -- --drop
+npx tsx scripts/restore.ts backups/eumr-YYYYmmddTHHMMSSZ.dump --confirm
 ```
 
 ```bash
-bash scripts/restore.sh /secure/backup/dir/eumr-YYYYmmddTHHMMSSZ.dump
+npm run db:migrate
 ```
 
-Verification performed on 2026-11-27: restore into a scratch database → anonymous app role sees 0
-issues, researcher sees 22 (RLS intact), `npm run db:migrate` reports up to date, import dry-run reports
-0 differences. (This check revealed that CHECK constraints querying the vocabulary table broke
-`pg_restore`; migration 005 replaced them with validation triggers.)
+(the second command upgrades an older backup to the current schema). Verification on 2026-11-30: backup of the
+development database, restore into a scratch database → 135 questions, 66 observations, active taxonomy v03; the
+anonymous application role sees 0 issues (RLS intact); migrations up to date.
 
-Full structured export (vendor independence): the dump above, or CSV/XLSX exports per view.
+Full structured export (vendor independence): the dump above; the **full register workbook** (Reports → *Download
+the register*, or `npm run export:register`) in the v04 sheet/column format, which the importer reads back with no
+difference; or CSV/XLSX exports per view.
+
+## The platform is the source of record (since 2026-11-30)
+
+Content is edited in the platform (issues, active questions, monthly reviews, sources…). Every edit is versioned
+(Changes page, record history). Excel is an output: download the register whenever a workbook is needed. Re-importing
+a workbook never overwrites a platform edit (`local_edit_preserved`); re-importing an export changes nothing; records
+created in the platform are recognised by their natural key (code, name, period + question) and not duplicated.
 
 ## Revocation
 

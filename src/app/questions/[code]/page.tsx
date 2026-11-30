@@ -49,11 +49,18 @@ export default async function QuestionPage({ params, searchParams }: { params: P
       <p className="small"><Link href={`/issues/${q.parent_code}`}>#{q.parent_code} {q.parent_title}</Link> · {q.community} · active taxonomy v03</p>
       <h1><span className="code">{q.code}</span> {q.title}</h1>
       <Flash sp={sp} />
+      {Number(data.meta?.my_level) >= 2 && <p><Link className="btn secondary" href={`/edit/question/${q.id}`}>Edit question</Link></p>}
       {mv && <MonthPicker months={data.m.months} current={mv.period} action={`/questions/${q.code}`} />}
       <div className="row">
         <div className="grow">
           <dl className="kv">
             <dt>Success criterion</dt><dd><Text>{q.success_criterion}</Text></dd>
+            <dt>Status code (question)</dt><dd>{q.full_test_code ? `${q.full_test_code} · ${vl(q.full_test_code)}` : <span className="unknown">not recorded</span>}</dd>
+            {q.evidence_basis && <><dt>Evidence quality / basis</dt><dd><Text>{q.evidence_basis}</Text></dd></>}
+            {q.regulatory_status_text && <><dt>Regulatory status (recorded)</dt><dd><Text>{q.regulatory_status_text}</Text></dd></>}
+            {q.assessment_text && <><dt>Assessment and remaining evidence</dt><dd><Text>{q.assessment_text}</Text></dd></>}
+            {q.source_urls && <><dt>Review sources</dt><dd><SourceList text={q.source_urls} /></dd></>}
+            {q.potential_contributors && <><dt>Potential contributors</dt><dd><Text>{q.potential_contributors}</Text></dd></>}
             {data.components.length > 1 && <><dt>Merged components</dt><dd className="small">This question merges {data.components.map((c) => c.code).join(" + ")} (taxonomy v02). Each criterion is retained below; the full-test verdict is the lower supported component verdict, and an unassessed component gives NA.</dd></>}
           </dl>
 

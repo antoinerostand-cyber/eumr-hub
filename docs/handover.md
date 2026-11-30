@@ -1,5 +1,16 @@
 # Handover — Phase A (private working prototype) + v04 monthly tracking
 
+## Platform as source of record — status 2026-11-30
+
+| Requirement | Status |
+|---|---|
+| A. Excel export of the full register in the v04 format (button + CLI), re-importable with zero differences | Done — Reports → *Download the register*; `npm run export:register`; tested (export → re-import: 0 inserted / 0 updated / 0 conflicts) |
+| Old workbook cannot overwrite platform edits; platform-created records not duplicated on import | Done — tested |
+| B. Backup / restore on Windows (`npm run db:backup`, `npx tsx scripts/restore.ts <file> --confirm`) | Done — verified round trip |
+| C. Changes since a date (`/changes`), active questions editable (`/edit/question/<id>`, *Propose new question*) | Done — tested (integration + e2e) |
+
+Tests: `npm test` → 6 files, **85 passed**; `npm run test:e2e` → **14 passed**; lint and typecheck clean.
+
 ## v04 update (monthly implementation tracker) — status 2026-11-30
 
 | v04 requirement | Status |

@@ -297,3 +297,25 @@ test("monthly revisit: open, review against last month's milestone, close with v
   await page.goto("/charts?month=2026-11");
   await expect(page.locator(".story").first()).toContainText("66 of 66 active questions reviewed");
 });
+
+test("the platform is the reference: edit a question, see it in Changes, download the register in v04 format", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.goto("/questions/05.02");
+  await page.click("text=Edit question");
+  await expect(page).toHaveURL(/\/edit\/question\//);
+  await page.fill("#f-assessment_text", "SYNTHETIC e2e: assessment edited in the platform");
+  await page.click("button:has-text('Save changes')");
+  await expect(page).toHaveURL(/\/questions\/05\.02\?saved=1/);
+  await expect(page.locator("main")).toContainText("SYNTHETIC e2e: assessment edited in the platform");
+  await page.click("nav >> text=Changes");
+  await expect(page.locator("h1")).toContainText("Changes since");
+  const card = page.locator(".card", { hasText: "05.02" }).filter({ hasText: "assessment_text" }).first();
+  await expect(card).toContainText("SYNTHETIC e2e: assessment edited in the platform");
+  await page.goto("/reports");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("text=Download the register (.xlsx)")]);
+  expect(download.suggestedFilename()).toMatch(/^EUMR_Register_export_\d{4}-\d{2}-\d{2}\.xlsx$/);
+  const res = await page.request.get("/export/register");
+  expect(res.status()).toBe(200);
+  expect(res.headers()["content-type"]).toContain("spreadsheetml");
+  expect(res.headers()["cache-control"]).toContain("no-store");
+});

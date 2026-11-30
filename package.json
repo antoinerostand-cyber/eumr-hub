@@ -18,8 +18,10 @@
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "test:all": "npm run lint && npm run typecheck && npm test && npm run build && npm run test:e2e",
-    "db:backup": "bash scripts/backup.sh",
-    "import:report": "tsx scripts/import.ts --report data/import-report.md"
+    "db:backup": "tsx scripts/backup.ts",
+    "import:report": "tsx scripts/import.ts --report data/import-report.md",
+    "export:register": "tsx scripts/export-register.ts",
+    "db:restore": "tsx scripts/restore.ts"
   },
   "dependencies": {
     "exceljs": "4.4.0",

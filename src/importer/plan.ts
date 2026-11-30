@@ -41,6 +41,7 @@ export const EXPECTED_HEADERS: Record<string, string[]> = {
   "Monthly Detail": ["ID", "Stage code"],
   "Monthly Map": ["Implementation stage", "Questions"],
   "Coding Handoff": [],
+  "Export Info": ["Field", "Value"],
 };
 
 /** Columns that must exist for a sheet to be imported (by profile). */

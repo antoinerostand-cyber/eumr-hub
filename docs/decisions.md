@@ -7,7 +7,7 @@
 | D3 | Record-envelope table (`app.records`) for all content and link rows | Per-table permission columns | Uniform policies, audit, provenance; one extra row per record | Adopted |
 | D4 | Local authentication (invitation links, scrypt, opaque DB sessions) | Supabase Auth, OIDC | No external identity provider; MFA still to add | Adopted (Phase A) |
 | D5 | Own SpreadsheetML reader instead of ExcelJS for import | ExcelJS (cannot read the file), SheetJS (not on npm registry), Python | Small reader with unit tests; ExcelJS still used to write exports | Adopted |
-| D6 | Workbook is the source of record; methodology used only for explicit statements (interfaces, pilot description) | Merge brief/methodology lists (e.g. add Canada) | Discrepancies logged, not silently fixed | Adopted |
+| D6 | (Superseded by D23 for content) Workbook is the source of record; methodology used only for explicit statements (interfaces, pilot description) | Merge brief/methodology lists (e.g. add Canada) | Discrepancies logged, not silently fixed | Adopted |
 | D7 | Vocabulary validation by triggers referencing editable `vocab_terms` | Postgres enums; CHECK constraints | Labels/definitions editable; backups restorable (CHECK version broke restore) | Adopted (migration 005) |
 | D8 | Imported solution↔issue tags stored with coverage `not_assessed` | Assume "direct" | No inherited coverage claims | Adopted |
 | D9 | Research leads (SOL-008) materialised as `regulatory_precedents` with `record_kind = research_lead`, `not_verified` | Keep only as solution | Filterable by jurisdiction; never shown as documented precedents | Adopted |
@@ -23,6 +23,9 @@
 | D19 | Hidden observations behave exactly like missing ones (“No review”) | Show a lock badge | A restricted assessment cannot be inferred from an X cell or a movement badge | Adopted |
 | D20 | “Distinct pilots” in fieldwork counted by distinct setting | Link each observation to a pilot record | Honest separation of questions vs pilots with the data available; a curated observation→pilot link can be added later | Adopted (provisional) |
 | D21 | v04 Chart 1 shows the stage label and setting in each cell, as the addendum requires | Colour-only cells (earlier user preference) | The addendum takes precedence | Adopted |
+| D23 | The **platform database is the source of record**; Excel becomes an export (full register in the v04 sheet/column format, re-importable with zero differences). Importer recognises platform-created records by natural key and treats identical content as unchanged | Keep editing Excel and re-importing | Edits survive new versions; one workbook format for sharing; old workbooks cannot overwrite platform edits | Adopted (2026-11-30) |
+| D24 | Backup/restore as Node scripts (`db:backup`, `scripts/restore.ts --confirm`) locating PostgreSQL tools on Windows; every backup also writes the Excel register | Bash scripts | Works on the owner's Windows PC; a human-readable copy accompanies each backup | Adopted |
+| D25 | Active (v03) questions edited through their own form (`question` entity, v04 fields); historical (v02) questions keep the legacy form at `/sub-issues/` | One form for both | Each taxonomy keeps its own fields; no legacy field shown for active questions | Adopted |
 | D22 | Owner-session check uses the login role (`session_user`); trusted owner functions are recognised separately | `current_user` | Fixes a bypass of the closed-month guard found by the v04 tests | Adopted (migrations 010–011) |
 
 ## Open institutional decisions (brief §15) — defaults applied: private, provisional, no publication
