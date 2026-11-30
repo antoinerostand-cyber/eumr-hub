@@ -48,12 +48,12 @@ export async function stageTerms(db: Db) {
 
 export async function listMonths(db: Db) {
   return (await db.query<{ period: string; status: string; note: string | null; closed_at: Date | null }>(
-    `select period, status, note, closed_at from app.review_months order by period desc`)).rows;
+    `select period, status, note, closed_at from app.review_months where workspace = app.current_ws() order by period desc`)).rows;
 }
 
 /** Latest closed month (default view); reviewers may select a draft month explicitly. */
 export async function defaultMonth(db: Db): Promise<string | null> {
-  const r = await db.query<{ period: string }>(`select period from app.review_months where status = 'closed' order by period desc limit 1`);
+  const r = await db.query<{ period: string }>(`select period from app.review_months where workspace = app.current_ws() and status = 'closed' order by period desc limit 1`);
   return r.rows[0]?.period ?? null;
 }
 
@@ -64,7 +64,7 @@ const OBS_COLS = `o.id, o.period, o.impl_code, o.setting, o.observed_milestone, 
 export async function observationsFor(db: Db, period: string) {
   const r = await db.query<Observation & { sub_issue_id: string }>(
     `select o.sub_issue_id, ${OBS_COLS} from app.observations o left join app.users ou on ou.id = o.owner_user_id left join app.users ru on ru.id = o.reviewer_id
-     where o.period = $1 and o.is_current`, [period]);
+     where o.period = $1 and o.is_current and o.workspace = app.current_ws()`, [period]);
   return new Map(r.rows.map((o) => [o.sub_issue_id, o]));
 }
 
@@ -81,11 +81,11 @@ export async function monthView(db: Db, period: string) {
     db.query<{ id: string; code: string; title: string; success_criterion: string | null; parent: string; parent_title: string; community: string; community_code: string }>(
       `select s.id, s.code, s.title, s.success_criterion, i.code as parent, i.title as parent_title, c.name as community, c.code as community_code
        from app.sub_issues s join app.issues i on i.id = s.parent_issue_id join app.communities c on c.id = i.lead_community_id
-       where s.taxonomy_version = app.active_taxonomy() order by c.name, i.code, s.code`),
+       where s.taxonomy_version = app.active_taxonomy() and s.workspace = app.current_ws() and s.active order by c.name, i.code, s.code`),
     observationsFor(db, period),
     observationsFor(db, prevP),
-    db.query<{ status: string }>(`select status from app.review_months where period = $1`, [period]),
-    db.query<{ status: string }>(`select status from app.review_months where period = $1`, [prevP]),
+    db.query<{ status: string }>(`select status from app.review_months where period = $1 and workspace = app.current_ws()`, [period]),
+    db.query<{ status: string }>(`select status from app.review_months where period = $1 and workspace = app.current_ws()`, [prevP]),
   ]);
   const rows: MonthRow[] = qs.rows.map((q) => {
     const obs = cur.get(q.id) ?? null;

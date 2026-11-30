@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { canCreate, requireUser } from "@/lib/auth";
-import { withUser } from "@/lib/db";
+import { switchWorkspace, withUser } from "@/lib/db";
 import { getIssue, issueDetail, options, recordMeta } from "@/lib/queries";
 import { label, loadVocab } from "@/lib/vocab";
 import { safeUrl } from "@/lib/markdown";
@@ -18,6 +18,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
   const data = await withUser(user.id, async (db) => {
     const issue = await getIssue(db, code);
     if (!issue) return null;
+    await switchWorkspace(db, issue.workspace); // a coal issue opened by URL is shown with coal months and options
     const [detail, meta, v, opt] = await Promise.all([
       issueDetail(db, issue.id), recordMeta(db, issue.id), loadVocab(db),
       Promise.all(["source", "solution", "issue", "community", "precedent", "pilot"].map((k) => options(db, k))),
@@ -38,6 +39,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
     <>
       <p className="small"><Link href="/issues">Issues</Link> / {i.community}</p>
       <h1><span className="code">#{i.code}</span> {i.title}</h1>
+      {!i.active && <p className="retired-banner"><strong>No longer an active {i.workspace === "coal" ? "coal" : "oil & gas"} issue.</strong> {i.retired_note} Its reviews and links are kept below as history and are not counted in charts.</p>}
       <p className="lede">27 Nov baseline readiness: <Readiness v={v} code={i.readiness} approval={i.readiness_approval} /> · Lead community: <Link href={`/communities/${i.community_code}`}>{i.community}</Link>
         {d.contributing.length > 0 && <> · Contributing: {d.contributing.map((c) => c.name).join(", ")}</>}
         {" "}· Impact {i.impact ?? "n/a"} · Effort {i.effort ?? "n/a"}</p>

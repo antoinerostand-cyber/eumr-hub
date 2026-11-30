@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { withUser } from "@/lib/db";
+import { switchWorkspace, withUser } from "@/lib/db";
 import { isPeriod, monthView, stageTerms, type Observation } from "@/lib/monthly";
 import { correctObservation, saveObservation } from "@/server/monthly";
 import { Flash, SourceList, Text, type SP } from "@/components/ui";
@@ -12,7 +12,9 @@ export default async function ReviewQuestion({ params, searchParams }: { params:
   const sp = await searchParams;
   if (!isPeriod(period) || !user.roles.some((r) => ["reviewer", "researcher", "coordinator"].includes(r))) notFound();
   const data = await withUser(user.id, async (db) => {
-    const month = (await db.query(`select status from app.review_months where period = $1`, [period])).rows[0];
+    const ws = (await db.query(`select workspace from app.sub_issues where code = $1 and taxonomy_version = app.active_taxonomy() and active`, [code])).rows[0]?.workspace;
+    if (ws) await switchWorkspace(db, ws);
+    const month = (await db.query(`select status from app.review_months where period = $1 and workspace = app.current_ws()`, [period])).rows[0];
     if (!month) return null;
     const v = await monthView(db, period);
     const row = v.rows.find((r) => r.code === code);

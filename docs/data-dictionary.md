@@ -840,3 +840,19 @@ Generated from the live schema (migrations 001–011). Every table in `app` exce
 | published_at | timestamptz | no | now() |
 | status | text | no | 'published'::text |
 | withdrawn_at | timestamptz | yes |  |
+
+
+## Migration 012 — workspaces (Oil & Gas / Coal)
+
+| Table / column | Meaning |
+|---|---|
+| `app.workspaces(key, name, sort_order, issue_prefix, verdict_notes, briefing)` | `og` (Oil & Gas, issue codes `01`) and `coal` (Coal, issue codes `C01`); coal wording of each stage/verdict and the French summary |
+| `workspace` on issues, sub_issues, sources, organisations, solutions, regulatory_precedents, pilots, evidence_items, investigation_actions, observations, review_months | Workspace of the record (default `og`); questions inherit their parent issue's workspace |
+| `issues.active`, `issues.retired_note`, `sub_issues.active`, `sub_issues.retired_note` | Retired = moved to another workspace; kept as history, excluded from counts |
+| `review_months` primary key `(workspace, period)` | Each workspace opens and closes its own months |
+| `sub_issues.scope_text` | Coal "Scope" (instrument / setting) |
+| `sources.issuer`, `sources.locator`, `sources.review_date` | Coal source fields |
+| `observations.source_ids`, `organisations.source_ids`, `stakeholder_assignments.source_ids` | Register source IDs cited (text) |
+| `solutions.evidence_type_text` | Coal "Evidence type" |
+| `app.current_ws()` | Workspace selected for the current request (set by the application per transaction) |
+| `app.next_issue_code(workspace)` | Next issue code in a workspace (`23`, `C19`) |

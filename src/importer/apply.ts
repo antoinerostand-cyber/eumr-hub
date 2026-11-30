@@ -13,6 +13,7 @@ import { Client } from "pg";
 import { readWorkbook } from "./read";
 import { buildPlan, EXPECTED_HEADERS, type LogEntry, type Planned, type Vocab } from "./plan";
 import { stableStringify } from "./parse";
+import { applyCutover } from "./og_cutover";
 
 export const SYSTEM_IMPORT_USER = "00000000-0000-0000-0000-000000000001";
 
@@ -49,8 +50,8 @@ async function loadVocab(c: Client): Promise<Vocab> {
 
 /** Natural keys used to recognise records created in the platform (no import key yet). */
 const NATURAL_KEYS: Record<string, string[]> = {
-  communities: ["code"], issues: ["code"], sub_issues: ["taxonomy_version", "code"], sources: ["code"], solutions: ["code"],
-  organisations: ["name"], observations: ["period", "sub_issue_id"], sub_issue_lineage: ["legacy_sub_issue_id"],
+  communities: ["code"], issues: ["code"], sub_issues: ["taxonomy_version", "code"], sources: ["workspace", "code"], solutions: ["code"],
+  organisations: ["workspace", "name"], observations: ["period", "sub_issue_id"], sub_issue_lineage: ["legacy_sub_issue_id"],
   issue_sources: ["issue_id", "source_id"], sub_issue_sources: ["sub_issue_id", "source_id"], solution_sources: ["solution_id", "source_id"],
   solution_issue_links: ["solution_id", "issue_id"], organisation_issues: ["organisation_id", "issue_id"],
   organisation_communities: ["organisation_id", "community_id"], pilot_issues: ["pilot_id", "issue_id"], pilot_solutions: ["pilot_id", "solution_id"],
@@ -82,14 +83,13 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
   const mode = opts.commit ? "commit" : "dry_run";
   try {
     const vocab = await loadVocab(c);
-    const { plan, log, rawRows, profile, v04 } = buildPlan(wb, vocab);
+    const { plan, log, rawRows, profile, v04, coal, workspace } = buildPlan(wb, vocab);
     const prev = await c.query("select id, started_at from app.import_batches where checksum=$1 and mode='commit' and status='completed' order by started_at desc limit 1", [checksum]);
     if (prev.rowCount) log.push({ severity: "info", code: "same_checksum", message: `Identical file already committed (batch ${prev.rows[0].id}); expecting no changes.` });
 
     const batch = await c.query<{ id: string }>("insert into app.import_batches(file_name, checksum, mode, operator) values ($1,$2,$3,$4) returning id",
       [path.basename(opts.file), checksum, mode, opts.operator ?? process.env.USER ?? "cli"]);
     const batchId = batch.rows[0].id;
-    const errors = log.filter((l) => l.severity === "error").length;
 
     const perType: ImportSummary["perType"] = {};
     let committed = false;
@@ -108,8 +108,14 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         }
         for (const m of v04.months) {
           // imported months are completed reviews: stored closed (baseline), never reopened by a refresh
-          await c.query(`insert into app.review_months(period, status, note, closed_at) values ($1, $2::text, 'Imported from the monthly tracker workbook', case when $2::text = 'closed' then now() end) on conflict (period) do nothing`, [m, v04.monthStatus?.[m] ?? "closed"]);
+          await c.query(`insert into app.review_months(workspace, period, status, note, closed_at) values ('og', $1, $2::text, 'Imported from the monthly tracker workbook', case when $2::text = 'closed' then now() end) on conflict (workspace, period) do nothing`, [m, v04.monthStatus?.[m] ?? "closed"]);
         }
+      }
+      if (coal) {
+        for (const m of coal.months) {
+          await c.query(`insert into app.review_months(workspace, period, status, note, closed_at) values ('coal', $1, 'closed', 'Imported from the coal register', now()) on conflict (workspace, period) do nothing`, [m]);
+        }
+        await c.query("update app.workspaces set verdict_notes = $1, briefing = $2 where key = 'coal'", [JSON.stringify(coal.verdictNotes), JSON.stringify(coal.briefing)]);
       }
       const ids = new Map<string, string>(); // type|key -> uuid
       const existing = await c.query<{ record_type: string; import_key: string; id: string; import_hash: string; locally_modified: boolean }>(
@@ -131,11 +137,12 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         let prior = ex.get(`${p.type}|${p.key}`);
         const cols = Object.keys(resolved);
         // a record created in the platform has no import key: recognise it by its natural key and adopt it
-        if (!prior && NATURAL_KEYS[p.type] && NATURAL_KEYS[p.type].every((k) => resolved[k] !== undefined)) {
+        const nkVals: Record<string, unknown> = { workspace, ...resolved };
+        if (!prior && NATURAL_KEYS[p.type] && NATURAL_KEYS[p.type].every((k) => nkVals[k] !== undefined)) {
           const nk = NATURAL_KEYS[p.type];
           const found = await c.query<{ id: string }>(
             `select t.id from app.${ident(p.type)} t join app.records r on r.id = t.id where ${nk.map((k, i) => `t.${ident(k)} = $${i + 1}`).join(" and ")}
-             ${p.type === "observations" ? "and t.is_current" : ""} and r.import_key is null limit 1`, nk.map((k) => resolved[k]));
+             ${p.type === "observations" ? "and t.is_current" : ""}${p.type === "sub_issues" ? " and t.active" : ""} and r.import_key is null limit 1`, nk.map((k) => nkVals[k]));
           if (found.rowCount) {
             const id = found.rows[0].id;
             await c.query("update app.records set import_key = $2 where id = $1", [id, p.key]);
@@ -147,7 +154,7 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         if (prior && prior.import_hash !== hash && cols.length) {
           const cur = (await c.query(`select ${cols.map(ident).join(", ")} from app.${ident(p.type)} where id = $1`, [prior.id])).rows[0];
           if (cur && cols.every((k) => same(cur[k], resolved[k]))) {
-            await c.query("update app.records set import_hash = $2 where id = $1", [prior.id, hash]);
+            // nothing written: the stored hash keeps pointing at the workbook the record came from
             stats.unchanged++;
             continue;
           }
@@ -187,7 +194,9 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
 
       // records previously imported but absent from this workbook: never deleted
       const planned = new Set(plan.map((p) => `${p.type}|${p.key}`));
+      const sameWorkspace = (key: string) => (workspace === "coal") === key.startsWith("coal|");
       for (const r of existing.rows) {
+        if (!sameWorkspace(r.import_key)) continue;
         if (!planned.has(`${r.record_type}|${r.import_key}`)) log.push({ severity: "warning", code: "absent_from_workbook", message: `${r.record_type} ${r.import_key} exists from an earlier import but is not in this workbook; kept unchanged`, key: r.import_key });
       }
 
@@ -199,21 +208,26 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
         select 'R', coalesce(max(substring(code from 2)::int),0)+1 from app.sources where code ~ '^R[0-9]+$'
         on conflict (prefix) do update set next_value = greatest(app.code_counters.next_value, excluded.next_value)`);
       await c.query(`insert into app.code_counters(prefix, next_value)
-        select 'ISSUE', coalesce(max(code::int),0)+1 from app.issues
+        select 'ISSUE:' || w.key, coalesce(max(substring(i.code from length(w.issue_prefix) + 1)::int), 0) + 1
+          from app.workspaces w left join app.issues i on i.workspace = w.key and i.code ~ ('^' || w.issue_prefix || '[0-9]+$') group by w.key, w.issue_prefix
         on conflict (prefix) do update set next_value = greatest(app.code_counters.next_value, excluded.next_value)`);
+      // errors found while applying (e.g. unresolved references) count as much as planning errors
+      const liveErrors = () => log.filter((l) => l.severity === "error").length;
+      if (coal && liveErrors() === 0) await applyCutover(c, coal.cutover, log, SYSTEM_IMPORT_USER);
 
-      if (profile === "v04" && errors === 0) {
+      if (profile === "v04" && liveErrors() === 0) {
         // stored schema version: the crosswalk has been applied once; v03 is now the active taxonomy
         const before = (await c.query<{ value: string }>("select value from app.settings where key = 'active_taxonomy'")).rows[0]?.value;
         await c.query("update app.settings set value = 'v03', updated_at = now() where key = 'active_taxonomy'");
         log.push({ severity: "info", code: "migration", message: before === "v03" ? "Taxonomy already v03: internal IDs retained, no migration re-applied" : `Taxonomy migrated ${before} → v03 (69 legacy questions retained as history and linked to their active successors)` });
       }
-      if (opts.commit && errors === 0) {
+      const totalErrors = liveErrors();
+      if (opts.commit && totalErrors === 0) {
         await c.query("commit");
         committed = true;
       } else {
         await c.query("rollback");
-        if (opts.commit && errors) log.push({ severity: "error", code: "commit_refused", message: `${errors} error(s) found; nothing committed. Fix or quarantine and re-run.` });
+        if (opts.commit && totalErrors) log.push({ severity: "error", code: "commit_refused", message: `${totalErrors} error(s) found; nothing committed. Fix or quarantine and re-run.` });
       }
     } catch (e) {
       await c.query("rollback");
@@ -251,7 +265,7 @@ export function formatSummary(s: ImportSummary, verbose = false): string {
   lines.push("");
   lines.push(`Errors: ${s.errors}  Warnings: ${s.warnings}  Committed: ${s.committed ? "yes" : "no"}`);
   lines.push("");
-  const shown = verbose ? s.log : s.log.filter((l) => l.severity !== "info" || ["baseline_ok", "readiness_distribution", "derived_sheet_ignored", "same_checksum", "reconciliation", "month_summary", "migration", "dictionary", "workbook_profile"].includes(l.code));
+  const shown = verbose ? s.log : s.log.filter((l) => l.severity !== "info" || ["baseline_ok", "readiness_distribution", "derived_sheet_ignored", "same_checksum", "reconciliation", "month_summary", "migration", "dictionary", "workbook_profile", "cutover", "not_applied"].includes(l.code));
   for (const l of shown) lines.push(`- [${l.severity}] ${l.code}${l.sheet ? ` (${l.sheet}${l.row ? ` row ${l.row}` : ""})` : ""}: ${l.message}`);
   return lines.join("\n");
 }

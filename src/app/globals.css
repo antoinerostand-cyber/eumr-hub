@@ -180,3 +180,9 @@ table.coverage .gap { color: #b0b0b0; }
   .map-section .chart-map svg { max-height: 198mm; }
   .map-section .story { margin: 2px 0 4px; }
 }
+
+/* workspace switch (Oil & Gas / Coal) */
+.ws-switch { display: inline-flex; border: 1px solid #8fa3c0; border-radius: 4px; overflow: hidden; margin: 0 8px; }
+.ws-switch button { background: transparent; color: #dfe7f2; border: 0; border-radius: 0; padding: 4px 10px; font-size: 13px; }
+.ws-switch button.on { background: #fff; color: #1f3a5f; font-weight: 600; }
+.retired-banner { background: #fff6e0; border: 1px solid #e8c77a; padding: 8px 12px; border-radius: 4px; margin: 8px 0; }

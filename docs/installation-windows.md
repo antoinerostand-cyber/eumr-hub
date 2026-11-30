@@ -50,6 +50,16 @@ Autres comptes de démonstration, avec le même mot de passe :
 - Ne réimportez pas un ancien Excel pour « mettre à jour » : l'import ne remplace jamais une modification faite
   dans l'application.
 
+## 7 bis. Espace Charbon (Coal)
+Copiez `RP_EUMR_Coal_Implementation_Register_v01_2026-11-30.xlsx` dans le dossier `data`, puis (une seule fois) :
+
+```bash
+npx tsx scripts/import.ts --file data/RP_EUMR_Coal_Implementation_Register_v01_2026-11-30.xlsx --commit
+```
+
+Le message doit finir par `Errors: 0`. Dans l'application, le bouton **Oil & Gas | Coal** en haut de l'écran change
+d'espace : listes, graphiques, revue mensuelle et export Excel suivent ce choix.
+
 ## 8. Sauvegarder et restaurer
 Sauvegarde (à faire régulièrement, et avant chaque mise à jour) — dans l'invite de commandes, dans le dossier
 de l'application :

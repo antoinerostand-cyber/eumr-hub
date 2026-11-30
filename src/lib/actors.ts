@@ -33,7 +33,7 @@ export type ActorRow = { issue: string; role: string; token: string; family: Fam
 
 export async function actorRows(db: Db): Promise<ActorRow[]> {
   const r = await db.query<{ issue: string; role: string; candidate_text: string }>(
-    `select i.code as issue, a.role, a.candidate_text from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id order by i.code`);
+    `select i.code as issue, a.role, a.candidate_text from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.workspace = app.current_ws() and i.active order by i.code`);
   const out: ActorRow[] = [];
   for (const row of r.rows) {
     for (const t of row.candidate_text.split(";").map((x) => x.trim()).filter(Boolean)) {

@@ -27,10 +27,13 @@ export async function backup(outDir: string, opts: { excel?: boolean; url?: stri
   execFileSync(findPgTool("pg_dump"), ["--format=custom", "--no-owner", `--file=${file}`], { env: pgEnv(url), stdio: "inherit" });
   try { fs.chmodSync(file, 0o600); } catch { /* not supported on Windows */ }
   fs.writeFileSync(`${file}.sha256`, `${sha256File(file)}  ${path.basename(file)}\n`);
-  let xlsx: string | null = null;
+  const xlsx: string[] = [];
   if (opts.excel !== false) {
-    xlsx = path.join(outDir, `eumr-${stamp}-register.xlsx`);
-    await exportRegister(xlsx, url);
+    for (const ws of ["og", "coal"]) {
+      const f = path.join(outDir, `eumr-${stamp}-${ws === "coal" ? "coal" : "oil-gas"}-register.xlsx`);
+      await exportRegister(f, url, ws);
+      xlsx.push(f);
+    }
   }
   return { file, xlsx, bytes: fs.statSync(file).size };
 }
@@ -41,7 +44,7 @@ if (process.argv[1] && process.argv[1].endsWith("backup.ts")) {
   backup(out, { excel: !process.argv.includes("--no-excel") }).then((r) => {
     console.log(`Backup written: ${r.file} (${Math.round(r.bytes / 1024)} KB)`);
     console.log(`Checksum:       ${r.file}.sha256`);
-    if (r.xlsx) console.log(`Excel copy:     ${r.xlsx}`);
+    for (const x of r.xlsx) console.log(`Excel copy:     ${x}`);
     console.log("Keep these files private (they contain the whole register).");
   }).catch((e) => { console.error(e.message); process.exit(1); });
 }

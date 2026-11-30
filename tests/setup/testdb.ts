@@ -10,6 +10,7 @@ export const TEST_DB = "eumr_test";
 export const ROOT = path.resolve(__dirname, "../..");
 export const WORKBOOK = path.join(ROOT, "data", "RP_EUMR_Implementation_Register.xlsx");
 export const WORKBOOK_V04 = path.join(ROOT, "data", "RP_EUMR_Monthly_Implementation_Tracker_v04_2026-11-30.xlsx");
+export const WORKBOOK_COAL = path.join(ROOT, "data", "RP_EUMR_Coal_Implementation_Register_v01_2026-11-30.xlsx");
 export const PRE_MIGRATION_EVIDENCE = "EV-8001";
 export const DEMO_PASSWORD = "local-demo-password";
 
@@ -60,6 +61,9 @@ export async function prepareTestDb() {
   // v04 migration: 69 legacy → 66 active questions + November baseline observations
   const s4 = await runImport({ file: WORKBOOK_V04, commit: true, connectionString: env.owner, operator: "test" });
   if (!s4.committed) throw new Error(`test v04 import failed: ${s4.errors} errors`);
+  // coal workspace (and the oil & gas cutover it carries)
+  const sc = await runImport({ file: WORKBOOK_COAL, commit: true, connectionString: env.owner, operator: "test" });
+  if (!sc.committed) throw new Error(`test coal import failed: ${sc.errors} errors`);
   const { appPool } = await import("../../src/lib/db");
   await appPool().end();
   (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;

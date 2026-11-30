@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { withUser } from "@/lib/db";
+import { switchWorkspace, withUser } from "@/lib/db";
 import { compare, monthView, prevPeriod, questionHistory, resolveMonth, stageTerms } from "@/lib/monthly";
 import { recordMeta } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
@@ -21,6 +21,7 @@ export default async function QuestionPage({ params, searchParams }: { params: P
       const legacy = (await db.query(`select 1 from app.sub_issues where code = $1 and taxonomy_version <> app.active_taxonomy()`, [code])).rowCount;
       return legacy ? { legacyOnly: true as const } : null;
     }
+    await switchWorkspace(db, q.workspace);
     const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
     const mv = m.period ? await monthView(db, m.period) : null;
     const row = mv?.rows.find((r) => r.id === q.id) ?? null;
@@ -46,9 +47,11 @@ export default async function QuestionPage({ params, searchParams }: { params: P
   const stage = st(row?.stage ?? "X");
   return (
     <>
-      <p className="small"><Link href={`/issues/${q.parent_code}`}>#{q.parent_code} {q.parent_title}</Link> · {q.community} · active taxonomy v03</p>
+      <p className="small"><Link href={`/issues/${q.parent_code}`}>#{q.parent_code} {q.parent_title}</Link> · {q.community} · {q.workspace === "coal" ? "Coal workspace" : "Oil & Gas workspace (taxonomy v03)"}</p>
       <h1><span className="code">{q.code}</span> {q.title}</h1>
       <Flash sp={sp} />
+      {!q.active && <p className="retired-banner"><strong>No longer an active question here.</strong> {q.retired_note} The monthly history below is kept for reference; this question is not counted in charts.</p>}
+      {q.scope_text && <p className="small">Scope: {q.scope_text}</p>}
       {Number(data.meta?.my_level) >= 2 && <p><Link className="btn secondary" href={`/edit/question/${q.id}`}>Edit question</Link></p>}
       {mv && <MonthPicker months={data.m.months} current={mv.period} action={`/questions/${q.code}`} />}
       <div className="row">

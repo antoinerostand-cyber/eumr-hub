@@ -6,7 +6,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { withUser, type Db } from "@/lib/db";
+import { switchWorkspace, withUser, type Db } from "@/lib/db";
 import { isPeriod, observationsFor } from "@/lib/monthly";
 import { createRecord, insertRow, safeError, type Sharing } from "@/lib/records";
 import { mergeVerdicts } from "@/importer/plan_v04";
@@ -16,7 +16,9 @@ const back = (path: string, params: Record<string, string>) => `${path}?${new UR
 const KINDS = ["no_new_evidence", "event", "editorial"];
 
 async function activeQuestion(db: Db, code: string) {
-  return (await db.query<{ id: string }>(`select id from app.sub_issues where code = $1 and taxonomy_version = app.active_taxonomy()`, [code])).rows[0] ?? null;
+  const q = (await db.query<{ id: string; workspace: string }>(`select id, workspace from app.sub_issues where code = $1 and taxonomy_version = app.active_taxonomy() and active`, [code])).rows[0] ?? null;
+  if (q) await switchWorkspace(db, q.workspace); // the month and its comparison belong to the question's workspace
+  return q;
 }
 
 async function codes(db: Db, vocab: string) {
@@ -28,7 +30,7 @@ export async function openMonth(form: FormData) {
   const period = str(form, "period");
   if (!isPeriod(period)) redirect(back("/monthly", { error: "Use the format YYYY-MM." }));
   try {
-    await withUser(user.id, (db) => db.query("insert into app.review_months(period, status, opened_by, note) values ($1, 'draft', app.current_user_id(), $2)", [period, str(form, "note") || null]));
+    await withUser(user.id, (db) => db.query("insert into app.review_months(workspace, period, status, opened_by, note) values (app.current_ws(), $1, 'draft', app.current_user_id(), $2)", [period, str(form, "note") || null]));
   } catch (e) {
     redirect(back("/monthly", { error: safeError(e) === "This link or record already exists." ? `Month ${period} already exists.` : "Only coordinators can open a review month." }));
   }
@@ -42,10 +44,10 @@ export async function closeMonth(form: FormData) {
   let msg = "";
   try {
     msg = await withUser(user.id, async (db) => {
-      const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy()`)).rows[0].count);
+      const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy() and workspace = app.current_ws() and active`)).rows[0].count);
       const reviewed = [...(await observationsFor(db, period)).values()].filter((o) => o.impl_code !== "X").length;
       if (reviewed < total && str(form, "confirm_partial") !== "yes") return `Only ${reviewed}/${total} questions reviewed. Tick “close with partial coverage” to confirm.`;
-      const r = await db.query(`update app.review_months set status = 'closed', note = coalesce(note, '') || $2 where period = $1 and status = 'draft'`,
+      const r = await db.query(`update app.review_months set status = 'closed', note = coalesce(note, '') || $2 where period = $1 and workspace = app.current_ws() and status = 'draft'`,
         [period, reviewed < total ? ` Closed with partial coverage (${reviewed}/${total}).` : ""]);
       return r.rowCount ? "" : "Only coordinators can close a month.";
     });
@@ -107,7 +109,7 @@ export async function saveObservation(form: FormData) {
     err = await withUser(user.id, async (db) => {
       const q = await activeQuestion(db, code);
       if (!q) return "Question not available.";
-      const month = (await db.query<{ status: string }>(`select status from app.review_months where period = $1`, [period])).rows[0];
+      const month = (await db.query<{ status: string }>(`select status from app.review_months where period = $1 and workspace = app.current_ws()`, [period])).rows[0];
       if (!month) return "This month has not been opened.";
       if (month.status === "closed") return "This month is closed; record a dated correction instead.";
       const parsed = await parseObservation(db, form, await componentCodes(db, q.id));

@@ -12,7 +12,7 @@ export default async function MonthlyIndex({ searchParams }: { searchParams: Pro
   const canSeeDraft = user.roles.some((r) => ["reviewer", "researcher", "coordinator"].includes(r));
   const { months, total } = await withUser(user.id, async (db) => {
     const ms = (await listMonths(db)).filter((m) => m.status === "closed" || canSeeDraft);
-    const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy()`)).rows[0].count);
+    const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy() and workspace = app.current_ws() and active`)).rows[0].count);
     const out = [];
     for (const m of ms) out.push({ ...m, reviewed: [...(await observationsFor(db, m.period)).values()].filter((o) => o.impl_code !== "X").length });
     return { months: out, total };

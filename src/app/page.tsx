@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { withUser } from "@/lib/db";
+import { requestWorkspace, withUser } from "@/lib/db";
 import { dashboard, listCommunities } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
 import { Empty, fmtDate, Readiness, VBadge } from "@/components/ui";
@@ -11,10 +11,13 @@ import { MonthPicker } from "@/components/MonthPicker";
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const user = await requireUser();
   const sp = await searchParams;
-  const { d, v, communities, m, mv, terms } = await withUser(user.id, async (db) => {
+  const ws = await requestWorkspace();
+  const { d, v, communities, m, mv, terms, wsRow } = await withUser(user.id, async (db) => {
     const m = await resolveMonth(db, sp.month, user.roles);
-    return { d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db), m, mv: m.period ? await monthView(db, m.period) : null, terms: await stageTerms(db) };
+    const wsRow = (await db.query<{ name: string; briefing: { topic: string; text: string }[] | null }>("select name, briefing from app.workspaces where key = app.current_ws()")).rows[0];
+    return { d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db), m, mv: m.period ? await monthView(db, m.period) : null, terms: await stageTerms(db), wsRow };
   });
+  const isCoal = ws === "coal";
   const st = mv ? monthStory(mv, (c) => terms.stages.find((x) => x.code === c)?.label ?? c) : null;
   const states = (v.get("readiness") ?? []).filter((t) => t.code !== "not_assessed");
   const cell = (comm: string, r: string) => d.byCommunity.find((x) => x.code === comm && x.readiness === r)?.n ?? 0;
@@ -22,7 +25,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       {sp.denied && <p className="flash err">You do not have the role required for that page.</p>}
-      <h1>EUMR implementation</h1>
+      <h1>EUMR implementation — {wsRow?.name ?? "Oil & Gas"}</h1>
       <p className="lede">
         The EU Methane Regulation (Regulation (EU) 2024/1787) requires operators, importers, verifiers and authorities to turn methane
         obligations into practice. This workspace connects existing research, regulation, industrial experience and pilots issue by issue,
@@ -36,7 +39,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
 
       <div className="grid4" aria-label="Record counts">
         {[
-          ["Implementation issues", t.issues, "/issues"], ["Active questions (taxonomy v03)", t.sub_issues, "/issues?expand=1"],
+          ["Implementation issues", t.issues, "/issues"], ["Active questions", t.sub_issues, "/issues?expand=1"],
           ["Stakeholder role mappings (suggested, not confirmed)", t.roles, "/organisations/roles"], ["Solutions & research leads", t.solutions, "/solutions"],
           ["Pilots (distinct pilot records)", t.pilots, "/pilots"], ["Sources", t.sources, "/evidence"], ["Evidence items", t.evidence, "/evidence?tab=items"],
           ["Documented regulatory decisions", t.decisions, "/pilots"],
@@ -59,6 +62,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </section>
       ) : <p className="unknown">No review month is available to you yet.</p>}
 
+      {isCoal && wsRow?.briefing?.length ? (
+        <section>
+          <h2>Synthèse (coal register, 30 Nov 2026)</h2>
+          <dl className="kv">{wsRow.briefing.map((b) => [<dt key={b.topic + "t"}>{b.topic}</dt>, <dd key={b.topic + "d"}>{b.text}</dd>])}</dl>
+        </section>
+      ) : null}
+
+      {!isCoal && <>
       <h2>Issue readiness — 27 Nov baseline (historical)</h2>
       <p className="small muted">Issue-level editorial readiness from the 27 Nov register. Kept for reference; it is not part of the monthly implementation calculation.</p>
       <div className="table-wrap">
@@ -91,8 +102,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         {d.subReadiness.map((r) => <span key={r.readiness}><Readiness v={v} code={r.readiness} approval="approved" /> {r.n} &nbsp;</span>)}
       </p>
 
+      </>}
+
       <div className="grid2">
-        <section>
+        {!isCoal && <section>
           <h2>Unresolved priorities</h2>
           <p className="small muted">Open issues first, then candidate-solution issues by workbook impact (1–4). Impact/effort are prioritisation inputs, not a score.</p>
           <ul>
@@ -101,7 +114,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
                 <span className="small muted"> impact {p.impact ?? "?"} · effort {p.effort ?? "?"}</span><br /><span className="small">{p.investigation_priority}</span></li>
             ))}
           </ul>
-        </section>
+        </section>}
         <section>
           <h2>Pilots and regulatory acceptance</h2>
           {d.pilots.length ? (
@@ -117,10 +130,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
         </section>
       </div>
 
+      {!isCoal && <>
       <h2>How to read readiness</h2>
       <dl className="kv">
         {(v.get("readiness") ?? []).map((s) => [<dt key={s.code + "t"}><Readiness v={v} code={s.code} approval="approved" /></dt>, <dd key={s.code + "d"}>{s.definition}</dd>])}
       </dl>
+      </>}
     </>
   );
 }

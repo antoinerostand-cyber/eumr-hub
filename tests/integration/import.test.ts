@@ -6,46 +6,49 @@ import { EXPECTED_HEADERS } from "../../src/importer/plan";
 import { splitList } from "../../src/importer/parse";
 import { as, owner, U } from "./helpers";
 
-const count = (table: string) => owner(async (c) => Number((await c.query(`select count(*) from app.${table}`)).rows[0].count));
+// oil & gas workspace (the coal register is imported into its own workspace by the test setup)
+const count = (table: string) => owner(async (c) => Number((await c.query(`select count(*) from app.${table} where workspace = 'og'`)).rows[0].count));
 
 describe("workbook import (actual data)", () => {
   it("reproduces the baseline counts", async () => {
     expect(await count("issues")).toBe(22);
-    const ver = await owner((c) => c.query(`select taxonomy_version v, count(*)::int n from app.sub_issues group by 1 order by 1`));
-    expect(ver.rows).toEqual([{ v: "v02", n: 69 }, { v: "v03", n: 66 }]);
-    expect(await count("communities")).toBe(4);
-    expect(await count("stakeholder_assignments")).toBe(110);
+    // v03 = 66 imported questions + 2 replacement questions added when coal-specific ones moved to the coal workspace
+    const ver = await owner((c) => c.query(`select taxonomy_version v, count(*)::int n, count(*) filter (where active)::int a from app.sub_issues where workspace = 'og' group by 1 order by 1`));
+    expect(ver.rows).toEqual([{ v: "v02", n: 69, a: 69 }, { v: "v03", n: 68, a: 63 }]);
+    expect(Number((await owner((c) => c.query(`select count(*) from app.communities`))).rows[0].count)).toBe(4);
+    expect(Number((await owner((c) => c.query(`select count(*) from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.workspace = 'og'`))).rows[0].count)).toBe(110);
     expect(await count("organisations")).toBe(22);
     expect(await count("solutions")).toBe(9);
-    expect(await count("sources")).toBe(41);
+    // imported sources (other suites may add records in the platform)
+    expect(Number((await owner((c) => c.query(`select count(*) from app.sources s join app.records r on r.id = s.id where s.workspace = 'og' and r.source_row is not null`))).rows[0].count)).toBe(41);
   });
 
   it("preserves IDs with leading zeros and links every sub-issue to its parent", async () => {
-    const r = await owner((c) => c.query(`select string_agg(code, ',' order by code) as codes from app.issues`));
+    const r = await owner((c) => c.query(`select string_agg(code, ',' order by code) as codes from app.issues where workspace = 'og'`));
     expect(r.rows[0].codes.split(",")).toEqual(Array.from({ length: 22 }, (_, i) => String(i + 1).padStart(2, "0")));
     const bad = await owner((c) => c.query(`select s.code from app.sub_issues s join app.issues i on i.id = s.parent_issue_id where s.code not like i.code || '.%'`));
     expect(bad.rowCount).toBe(0);
-    const sol = await owner((c) => c.query(`select code from app.solutions order by code`));
+    const sol = await owner((c) => c.query(`select code from app.solutions where workspace = 'og' order by code`));
     expect(sol.rows.map((x) => x.code)).toEqual(["SOL-001", "SOL-002", "SOL-003", "SOL-004", "SOL-005", "SOL-006", "SOL-007", "SOL-008", "SOL-009"]);
     const src = await owner((c) => c.query(`select count(*) from app.sources where code in ('R01','A01','A02')`));
     expect(Number(src.rows[0].count)).toBe(3);
   });
 
   it("computes community and readiness distributions from records (not hard-coded)", async () => {
-    const comm = await owner((c) => c.query(`select c.name, count(*)::int n from app.issues i join app.communities c on c.id = i.lead_community_id group by 1 order by 1`));
+    const comm = await owner((c) => c.query(`select c.name, count(*)::int n from app.issues i join app.communities c on c.id = i.lead_community_id where i.workspace = 'og' group by 1 order by 1`));
     expect(Object.fromEntries(comm.rows.map((r) => [r.name, r.n]))).toEqual({
       "Commercial & Supply Chain": 6, "Measurement & Verification": 6, "Operations & Engineering": 5, "Regulatory & Institutional": 5,
     });
-    const rd = await as(U.researcher, async (db) => (await db.query(`select readiness, count(*)::int n from app.issues group by 1`)).rows);
+    const rd = await as(U.researcher, async (db) => (await db.query(`select readiness, count(*)::int n from app.issues where workspace = 'og' group by 1`)).rows);
     expect(Object.fromEntries(rd.map((r) => [r.readiness, r.n]))).toEqual({ open: 2, candidate_solutions: 18, under_validation: 1, partially_resolved: 1 });
   });
 
   it("preserves role strings and source links; links organisations only on exact names", async () => {
-    const roles = await owner((c) => c.query(`select role, count(*)::int n from app.stakeholder_assignments group by 1`));
+    const roles = await owner((c) => c.query(`select role, count(*)::int n from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.workspace = 'og' group by 1`));
     expect(roles.rows.every((r) => r.n === 22)).toBe(true);
     const orig = await owner((c) => c.query(`select candidate_text from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.code = '01' and a.role = 'problem_owner'`));
     expect(orig.rows[0].candidate_text).toBe("EU importers; traders");
-    const fuzzy = await owner((c) => c.query(`select m.matched_text, o.name from app.stakeholder_assignment_organisations m join app.organisations o on o.id = m.organisation_id where m.matched_text <> o.name`));
+    const fuzzy = await owner((c) => c.query(`select m.matched_text, o.name from app.stakeholder_assignment_organisations m join app.organisations o on o.id = m.organisation_id where o.workspace = 'og' and m.matched_text <> o.name`));
     expect(fuzzy.rowCount).toBe(0);
     // every issue's source IDs in the v1 register are linked (later refreshes never delete links; A01 removed upstream is flagged, not dropped)
     const wb = await readWorkbook(WORKBOOK, EXPECTED_HEADERS);
@@ -62,16 +65,16 @@ describe("workbook import (actual data)", () => {
   });
 
   it("seeds records private/draft with provenance and the SOL-001 pilot without invented outcomes", async () => {
-    const env = await owner((c) => c.query(`select distinct access_level, review_status, publication_state from app.records where import_key is not null`));
+    const env = await owner((c) => c.query(`select distinct access_level, review_status, publication_state from app.records where import_key is not null`)); // both workspaces
     expect(env.rows).toEqual([{ access_level: "internal", review_status: "draft", publication_state: "not_proposed" }]);
     const prov = await owner((c) => c.query(`select r.source_sheet, r.source_row from app.issues i join app.records r on r.id = i.id where i.code = '03'`));
     expect(prov.rows[0]).toEqual({ source_sheet: "Issue Register", source_row: 4 }); // v04 sheet: header on row 1
-    const p = await owner((c) => c.query(`select * from app.pilots`));
+    const p = await owner((c) => c.query(`select * from app.pilots where workspace = 'og'`));
     expect(p.rowCount).toBe(1);
     expect(p.rows[0]).toMatchObject({ results_status: "not_reported", regulatory_status: "validation_sought", environmental_effect: "unknown", maturity: "m3" });
-    const decisions = await count("regulatory_decisions");
+    const decisions = Number((await owner((c) => c.query(`select count(*) from app.regulatory_decisions`))).rows[0].count);
     expect(decisions).toBe(0);
-    const leads = await owner((c) => c.query(`select distinct record_kind, instrument_status from app.regulatory_precedents`));
+    const leads = await owner((c) => c.query(`select distinct record_kind, instrument_status from app.regulatory_precedents where workspace = 'og'`));
     expect(leads.rows).toEqual([{ record_kind: "research_lead", instrument_status: "not_verified" }]);
   });
 

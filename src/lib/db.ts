@@ -27,11 +27,12 @@ export type Db = PoolClient;
  * Runs `fn` in a transaction with `app.user_id` set (transaction-local), so that row-level security
  * applies to every statement. `userId = null` means anonymous: all private tables return nothing.
  */
-export async function withUser<T>(userId: string | null, fn: (db: Db) => Promise<T>): Promise<T> {
+export async function withUser<T>(userId: string | null, fn: (db: Db) => Promise<T>, opts: { workspace?: string } = {}): Promise<T> {
+  const ws = opts.workspace ?? (await requestWorkspace());
   const client = await appPool().connect();
   try {
     await client.query("begin");
-    await client.query("select set_config('app.user_id', $1, true)", [userId ?? ""]);
+    await client.query("select set_config('app.user_id', $1, true), set_config('app.workspace', $2, true)", [userId ?? "", ws]);
     const out = await fn(client);
     await client.query("commit");
     return out;
@@ -41,6 +42,26 @@ export async function withUser<T>(userId: string | null, fn: (db: Db) => Promise
   } finally {
     client.release();
   }
+}
+
+export const WORKSPACES = ["og", "coal"] as const;
+export type Workspace = (typeof WORKSPACES)[number];
+export const WS_COOKIE = "eumr_ws";
+
+/** Workspace chosen in the header (cookie); outside a Next.js request (CLI, tests) → oil & gas. */
+export async function requestWorkspace(): Promise<Workspace> {
+  try {
+    const { cookies } = await import("next/headers");
+    const v = (await cookies()).get(WS_COOKIE)?.value;
+    return (WORKSPACES as readonly string[]).includes(v ?? "") ? (v as Workspace) : "og";
+  } catch {
+    return "og";
+  }
+}
+
+/** Switch the current transaction to the workspace of the record being viewed (e.g. a coal question opened by URL). */
+export async function switchWorkspace(db: Db, ws: string) {
+  if ((WORKSPACES as readonly string[]).includes(ws)) await db.query("select set_config('app.workspace', $1, true)", [ws]);
 }
 
 /** Calls that need no user context (security-definer auth helpers). */

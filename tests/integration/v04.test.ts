@@ -23,12 +23,17 @@ async function review(email: string, code: string, values: Record<string, unknow
 }
 
 describe("v04 import and taxonomy migration", () => {
-  it("has 22 issues, four communities, 66 unique active questions, exactly three per issue", async () => {
-    const r = await owner((c) => c.query(`select i.code, count(*)::int n from app.sub_issues s join app.issues i on i.id = s.parent_issue_id where s.taxonomy_version = 'v03' group by 1`));
-    expect(r.rowCount).toBe(22);
+  it("imported 22 issues and 66 questions; after the coal cutover oil & gas has 21 active issues, 63 active questions, three per issue", async () => {
+    const imported = await owner((c) => c.query(`select count(*)::int n from app.sub_issues s join app.records r on r.id = s.id where s.workspace = 'og' and s.taxonomy_version = 'v03' and r.source_row is not null`));
+    expect(imported.rows[0].n).toBe(66);
+    const r = await owner((c) => c.query(`select i.code, count(*)::int n from app.sub_issues s join app.issues i on i.id = s.parent_issue_id
+      where s.taxonomy_version = 'v03' and s.workspace = 'og' and s.active and i.active group by 1`));
+    expect(r.rowCount).toBe(21);
     expect(r.rows.every((x) => x.n === 3)).toBe(true);
-    const u = await owner((c) => c.query(`select count(distinct code)::int n from app.sub_issues where taxonomy_version = 'v03'`));
-    expect(u.rows[0].n).toBe(66);
+    const moved = await owner((c) => c.query(`select string_agg(code, ',' order by code) c from app.sub_issues where workspace = 'og' and taxonomy_version = 'v03' and not active`));
+    expect(moved.rows[0].c).toBe("09.03,21.01,21.02,21.03,22.02");
+    const added = await owner((c) => c.query(`select code, title from app.sub_issues where code in ('09.04','22.04') order by code`));
+    expect(added.rows.map((x) => x.title)).toEqual(["Independent verification and accreditation equivalence", "Decommissioned offshore wells and installations"]);
     expect(Number((await owner((c) => c.query(`select count(*) from app.communities`))).rows[0].count)).toBe(4);
     expect((await owner((c) => c.query(`select value from app.settings where key = 'active_taxonomy'`))).rows[0].value).toBe("v03");
   });
@@ -74,14 +79,18 @@ describe("November 2026 baseline, full authorised scope", () => {
   let v: MonthView;
   beforeAll(async () => { v = await as(U.coordinator, (db) => monthView(db, NOV)); });
 
-  it("reproduces the stage and full-test counts independently", () => {
-    expect(v.stageCounts).toEqual({ G: 2, D: 14, S: 31, P: 4, U: 15, R: 0, X: 0 });
-    expect(v.verdictCounts).toEqual({ N1: 3, A2: 56, T3: 3, D4: 4, E5: 0, NA: 0 });
-    expect(v.total).toBe(66);
+  it("reproduces the workbook's stage counts from stored records, then the oil & gas view without the questions moved to coal", async () => {
+    // all 66 imported November observations (as in the v04 workbook)
+    const all = await owner((c) => c.query(`select impl_code, count(*)::int n from app.observations where workspace = 'og' and period = '2026-11' and is_current group by 1`));
+    expect(Object.fromEntries(all.rows.map((x) => [x.impl_code, x.n]))).toEqual({ G: 2, D: 14, S: 31, P: 4, U: 15 });
+    // oil & gas view: 61 assessed + 2 new questions not yet assessed
+    expect(v.stageCounts).toEqual({ G: 2, D: 14, S: 29, P: 4, U: 12, R: 0, X: 2 });
+    expect(v.verdictCounts).toEqual({ N1: 3, A2: 51, T3: 3, D4: 4, E5: 0, NA: 2 });
+    expect(v.total).toBe(63);
   });
 
   it("claims no monthly progress for the baseline", () => {
-    expect(v.comparisons["First observation"]).toBe(66);
+    expect(v.comparisons["First observation"]).toBe(61);
     expect(v.comparisons["Stage changed"] + v.comparisons["Milestone update"]).toBe(0);
   });
 
@@ -132,7 +141,7 @@ describe("December 2026 — synthetic monthly revisit", () => {
     expect(row(v, "01.03").comparison).toBe("No change recorded");
     expect(row(v, "02.01")).toMatchObject({ comparison: "Stage changed", editorial: true });
     expect(row(v, "02.02")).toMatchObject({ comparison: "No review", stage: "X", verdict: "NA" });
-    expect(v.stageCounts.X).toBe(66 - 4);  // no carry-forward from November
+    expect(v.stageCounts.X).toBe(63 - 4);  // no carry-forward from November
     expect(v.assessed).toBe(4);
   });
 
@@ -169,8 +178,8 @@ describe("December 2026 — synthetic monthly revisit", () => {
 
   it("November remains reproducible after December activity", async () => {
     const v = await as(U.coordinator, (db) => monthView(db, NOV));
-    expect(v.stageCounts).toEqual({ G: 2, D: 14, S: 31, P: 4, U: 15, R: 0, X: 0 });
-    expect(v.verdictCounts).toEqual({ N1: 3, A2: 56, T3: 3, D4: 4, E5: 0, NA: 0 });
+    expect(v.stageCounts).toEqual({ G: 2, D: 14, S: 29, P: 4, U: 12, R: 0, X: 2 });
+    expect(v.verdictCounts).toEqual({ N1: 3, A2: 51, T3: 3, D4: 4, E5: 0, NA: 2 });
   });
 
   it("a closed month cannot be reopened, and only coordinators open months", async () => {

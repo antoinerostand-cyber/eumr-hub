@@ -26,7 +26,7 @@ export async function createRecord(db: Db, recordType: string, sharing: Sharing)
 }
 
 export async function allocateCode(db: Db, spec: EntitySpec, values: Record<string, unknown>): Promise<string> {
-  if (spec.code === "issue") return (await db.query<{ c: string }>("select app.next_issue_code() as c")).rows[0].c;
+  if (spec.code === "issue") return (await db.query<{ c: string }>("select app.next_issue_code(app.current_ws()) as c")).rows[0].c;
   if (spec.code === "sub_issue") return (await db.query<{ c: string }>("select app.next_sub_issue_code($1) as c", [values.parent_issue_id])).rows[0].c;
   const { prefix, width, sep } = spec.code;
   return (await db.query<{ c: string }>("select app.next_code($1,$2,$3) as c", [prefix, width, sep])).rows[0].c;

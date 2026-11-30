@@ -6,7 +6,7 @@
  * - Monthly History holds period-specific observations ("2026-11|07.02").
  * - Monthly Detail / Monthly Map are reference outputs: their CACHED values are compared with the app's own results.
  */
-import { splitList } from "./parse";
+import { parseStatus, splitList } from "./parse";
 import type { LogEntry, Planned, Severity } from "./plan";
 import type { RawRow, SheetData, WorkbookData } from "./read";
 
@@ -113,6 +113,7 @@ export function buildV04Extras(
 
   // ---------------------------------------------------------------- active questions (v03)
   const active = new Map<string, RawRow>();
+  const retiredCodes = new Set<string>(); // questions moved to another workspace (platform export "Status" column)
   for (const r of rows("Active Sub Issues")) {
     const code = S(r, "Sub-issue ID");
     if (!code) { L("error", "missing_required", "Active sub-issue without ID; quarantined", r); continue; }
@@ -134,8 +135,10 @@ export function buildV04Extras(
         assessment_text: S(r, "Assessment and remaining evidence"), source_urls: S(r, "Review source URLs"), legacy_ids_raw: S(r, "Legacy sub-issue IDs"),
         review_date: isoDate(r.values["Review date"]), potential_contributors: S(r, "Potential contributors"),
         readiness: "not_assessed", maturity: "not_assessed", regulatory_status: "not_assessed", evidence_quality: [],
+        ...(parseStatus("Status" in r.values ? S(r, "Status") : undefined) ?? {}),
       },
     });
+    if (/^retired/i.test(S(r, "Status") ?? "")) retiredCodes.add(code);
     // link active questions to registered sources by exact URL (unmatched URLs stay as text)
     for (const url of splitList(S(r, "Review source URLs"), /\n/)) {
       const src = plan.find((p) => p.type === "sources" && p.values.uri === url);
@@ -144,11 +147,14 @@ export function buildV04Extras(
     }
   }
   const perParent = new Map<string, number>();
-  for (const [code] of active) perParent.set(code.slice(0, 2), (perParent.get(code.slice(0, 2)) ?? 0) + 1);
-  const notThree = ctx.issueCodes.filter((i) => perParent.get(i) !== 3);
-  if (active.size !== 66) L("warning", "baseline_mismatch", `Active questions: ${active.size}, v04 contract is 66`);
+  for (const [code] of active) if (!retiredCodes.has(code)) perParent.set(code.slice(0, 2), (perParent.get(code.slice(0, 2)) ?? 0) + 1);
+  const retiredIssues = new Set(ctx.issueCodes.filter((i) => [...active.keys()].some((c) => c.startsWith(i + ".")) && ![...active.keys()].some((c) => c.startsWith(i + ".") && !retiredCodes.has(c))));
+  const notThree = ctx.issueCodes.filter((i) => !retiredIssues.has(i) && perParent.get(i) !== 3);
+  const nActive = active.size - retiredCodes.size;
+  if (retiredCodes.size) L("info", "baseline_ok", `${retiredCodes.size} question(s) marked retired (moved to another workspace): ${[...retiredCodes].join(", ")}`);
+  if (nActive !== 66 && !retiredCodes.size) L("warning", "baseline_mismatch", `Active questions: ${active.size}, v04 contract is 66`);
   if (notThree.length) L("warning", "baseline_mismatch", `Issues without exactly three active questions: ${notThree.join(", ")}`);
-  else L("info", "baseline_ok", `Active taxonomy v03: ${active.size} unique questions, exactly three per issue`);
+  else L("info", "baseline_ok", `Active taxonomy v03: ${nActive} active questions, exactly three per active issue`);
 
   // ---------------------------------------------------------------- crosswalk (69 legacy → 66 active)
   const legacyCodes = new Set(rows("Sub Issues").map((r) => S(r, "Sub-issue ID")).filter(Boolean) as string[]);

@@ -7,8 +7,8 @@ export default async function ReportsIndex() {
   const user = await requireUser();
   const { snaps, issues, orgs } = await withUser(user.id, async (db) => ({
     snaps: (await db.query(`select s.code, s.title, s.template, s.audience, r.created_at from app.report_snapshots s join app.records r on r.id = s.id order by r.created_at desc`)).rows,
-    issues: (await db.query(`select code, title from app.issues order by code`)).rows,
-    orgs: (await db.query(`select code, name from app.organisations order by name`)).rows,
+    issues: (await db.query(`select code, title from app.issues where workspace = app.current_ws() and active order by code`)).rows,
+    orgs: (await db.query(`select code, name from app.organisations where workspace = app.current_ws() order by name`)).rows,
   }));
   return (
     <>

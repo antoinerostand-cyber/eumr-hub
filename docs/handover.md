@@ -1,5 +1,17 @@
 # Handover — Phase A (private working prototype) + v04 monthly tracking
 
+## Coal workspace — status 2026-11-30
+
+| Requirement | Status |
+|---|---|
+| Separate coal workspace with the same features (dashboard, charts + PDF, monthly review, editing, Changes, Excel export, backup) | Done — header switch *Oil & Gas / Coal* |
+| Import of `RP_EUMR_Coal_Implementation_Register_v01_2026-11-30.xlsx` | Done — 18 issues, 54 questions, 54 November observations (G 1 · D 16 · S 25 · P 1 · U 11), 164 roles, 41 organisations, 39 sources, 10 solutions, 19 regulations; 0 errors, 0 warnings; re-import changes nothing |
+| Coal items removed from oil & gas | Done — #21, 09.03, 22.02 retired (history kept); 22.03 kept (shared); 09.04 and 22.04 added; coal wording removed from #09/#22 texts. Oil & gas now 21 issues / 63 questions; November: G 2 · D 14 · S 29 · P 4 · U 12 · X 2 (the two new questions are not assessed yet) |
+| Exports | One workbook per workspace (oil & gas in v04 format with a *Status* column; coal in the coal register format); both re-import with zero differences |
+| Deferred (owner decision) | Filters by production type (onshore, offshore shallow/deep water, shale; coal types), producer/importer countries, OGMP Gold compliant volumes |
+
+Tests: `npm test` → 7 files, **93 passed**; `npm run test:e2e` → **15 passed**. Screenshots: `docs/screenshots/coal-*.png`.
+
 ## Platform as source of record — status 2026-11-30
 
 | Requirement | Status |

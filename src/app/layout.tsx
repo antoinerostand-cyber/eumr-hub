@@ -3,6 +3,10 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { logout } from "@/server/actions";
+import { requestWorkspace } from "@/lib/db";
+import { WorkspaceSwitch } from "@/components/WorkspaceSwitch";
+
+const WS_LIST = [{ key: "og", name: "Oil & Gas" }, { key: "coal", name: "Coal" }];
 
 export const metadata: Metadata = {
   title: "EUMR Implementation Knowledge Hub (private prototype)",
@@ -18,6 +22,7 @@ const NAV: [string, string][] = [
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
+  const ws = await requestWorkspace();
   return (
     <html lang="en">
       <body>
@@ -25,7 +30,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {user && (
           <header className="top">
             <div className="bar">
-              <Link href="/" className="brand">EUMR Implementation Knowledge Hub<small>PRIVATE PROTOTYPE · RESEARCH WORKSPACE</small></Link>
+              <Link href="/" className="brand">EUMR Implementation Knowledge Hub<small>PRIVATE PROTOTYPE · {ws === "coal" ? "COAL" : "OIL & GAS"} WORKSPACE</small></Link>
+              <WorkspaceSwitch current={ws} workspaces={WS_LIST} />
               <nav aria-label="Main">
                 {NAV.map(([href, l]) => <Link key={href} href={href}>{l}</Link>)}
                 {user.roles.includes("publisher") && <Link href="/publishing">Publishing</Link>}

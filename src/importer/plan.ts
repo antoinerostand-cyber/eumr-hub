@@ -2,9 +2,10 @@
  * Turns workbook rows into an ordered plan of record upserts plus a review log.
  * Nothing here touches the database. Legal assertions are never corrected; inconsistencies are logged.
  */
-import { classifyEntity, looksLikePersonalNames, norm, parseIssueIds, parsePublicationDate, splitList } from "./parse";
+import { classifyEntity, looksLikePersonalNames, norm, parseIssueIds, parsePublicationDate, parseStatus, splitList } from "./parse";
 import type { RawRow, WorkbookData } from "./read";
 import { adaptV04, buildV04Extras, detectProfile, SOURCE_TO_TARGET, type V04Meta } from "./plan_v04";
+import { buildCoalPlan, isCoalWorkbook, type CoalMeta } from "./plan_coal";
 
 export type Severity = "info" | "warning" | "error";
 export type LogEntry = { severity: Severity; code: string; message: string; sheet?: string; row?: number; key?: string };
@@ -35,13 +36,18 @@ export const EXPECTED_HEADERS: Record<string, string[]> = {
   Sources: ["Source ID"],
   "Readiness Overview": [],
   "Monthly History": ["Period key (YYYY-MM|ID)"],
-  "Monthly Guide": ["Code", "Label"],
-  "Status Key": ["Code", "Display label"],
+  "Monthly Guide": ["Code"],
+  "Status Key": ["Code"],
   "Review Crosswalk": ["Legacy ID", "v03 ID"],
   "Monthly Detail": ["ID", "Stage code"],
   "Monthly Map": ["Implementation stage", "Questions"],
   "Coding Handoff": [],
   "Export Info": ["Field", "Value"],
+  // coal register
+  Regulations: ["Jurisdiction / topic"],
+  "Legacy Crosswalk": ["O&G ID"],
+  "Synthèse FR": ["Sujet"],
+  "App Handoff": ["Requirement"],
 };
 
 /** Columns that must exist for a sheet to be imported (by profile). */
@@ -63,7 +69,7 @@ export const BASELINE = {
 
 export type Vocab = { mappings: Map<string, Map<string, string>> }; // vocab -> raw -> code
 
-export type PlanResult = { plan: Planned[]; log: LogEntry[]; rawRows: RawRow[]; counts: Record<string, number>; profile: "v1" | "v04"; v04?: V04Meta };
+export type PlanResult = { plan: Planned[]; log: LogEntry[]; rawRows: RawRow[]; counts: Record<string, number>; profile: "v1" | "v04" | "coal"; v04?: V04Meta; coal?: CoalMeta; workspace: string };
 
 /** Interface links stated explicitly in the methodology §2 ("Separate ... "). Provenance recorded on each link. */
 const METHODOLOGY_INTERFACES: [string, string, string][] = [
@@ -76,6 +82,10 @@ const METHODOLOGY_INTERFACES: [string, string, string][] = [
 ];
 
 export function buildPlan(wbIn: WorkbookData, vocab: Vocab): PlanResult {
+  if (isCoalWorkbook(wbIn)) {
+    const r = buildCoalPlan(wbIn, vocab);
+    return { ...r, profile: "coal", workspace: "coal" };
+  }
   const profile = detectProfile(wbIn);
   const wb = profile === "v04" ? adaptV04(wbIn) : wbIn;
   const log: LogEntry[] = [];
@@ -223,6 +233,7 @@ export function buildPlan(wbIn: WorkbookData, vocab: Vocab): PlanResult {
         assessment_scope: str(r, "Assessment scope"), assessment_status: map("assessment_status", str(r, "Assessment status"), r, "Assessment status"),
         investigation_priority: str(r, "Investigation priority"),
         baseline_update: str(r, "27 Nov update / proposed focus"), review_state_text: str(r, "Review state"),
+        ...(parseStatus(str(r, "Status")) ?? {}),
       },
     });
   }
@@ -450,5 +461,5 @@ export function buildPlan(wbIn: WorkbookData, vocab: Vocab): PlanResult {
   }
   // absent columns → field untouched (never blanked by a refresh)
   for (const p of plan) p.values = Object.fromEntries(Object.entries(p.values).filter(([, v]) => v !== undefined));
-  return { plan, log, rawRows, counts, profile, v04 };
+  return { plan, log, rawRows, counts, profile, v04, workspace: "og" };
 }

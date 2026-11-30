@@ -13,7 +13,7 @@ export default async function MonthQueue({ params, searchParams }: { params: Pro
   if (!isPeriod(period)) notFound();
   const canSeeDraft = user.roles.some((r) => ["reviewer", "researcher", "coordinator"].includes(r));
   const data = await withUser(user.id, async (db) => {
-    const exists = (await db.query(`select status from app.review_months where period = $1`, [period])).rows[0];
+    const exists = (await db.query(`select status from app.review_months where period = $1 and workspace = app.current_ws()`, [period])).rows[0];
     if (!exists || (exists.status === "draft" && !canSeeDraft)) return null;
     return { v: await monthView(db, period), t: await stageTerms(db) };
   });

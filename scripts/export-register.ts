@@ -11,11 +11,11 @@ import { buildRegisterSheets, registerFileName, registerWorkbook } from "../src/
 
 loadEnv();
 
-export async function exportRegister(out: string, connectionString = process.env.DATABASE_OWNER_URL!) {
+export async function exportRegister(out: string, connectionString = process.env.DATABASE_OWNER_URL!, workspace = "og") {
   const c = new Client({ connectionString });
   await c.connect();
   try {
-    const sheets = await buildRegisterSheets(c as never);
+    const sheets = await buildRegisterSheets(c as never, { workspace });
     fs.mkdirSync(path.dirname(out), { recursive: true });
     fs.writeFileSync(out, await registerWorkbook(sheets));
     return sheets;
@@ -26,8 +26,10 @@ export async function exportRegister(out: string, connectionString = process.env
 
 if (process.argv[1] && process.argv[1].endsWith("export-register.ts")) {
   const i = process.argv.indexOf("--out");
-  const out = i > -1 ? process.argv[i + 1] : path.join("exports", registerFileName());
-  exportRegister(out).then((sheets) => {
+  const w = process.argv.indexOf("--workspace");
+  const ws = w > -1 ? process.argv[w + 1] : "og";
+  const out = i > -1 ? process.argv[i + 1] : path.join("exports", registerFileName(new Date(), ws));
+  exportRegister(out, undefined, ws).then((sheets) => {
     for (const s of sheets) console.log(`${s.name.padEnd(22)} ${s.rows.length} rows`);
     console.log(`\nWritten: ${out}`);
   }).catch((e) => { console.error(e.message); process.exit(1); });

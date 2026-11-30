@@ -1,5 +1,13 @@
 /** Pure parsing helpers for the workbook importer. No I/O; unit-tested in tests/unit. */
 
+/** "Status" column of a platform export: "Active" or "Retired — <note>"; undefined when the column is absent. */
+export function parseStatus(raw: string | null | undefined): { active: boolean; retired_note: string | null } | undefined {
+  if (raw === undefined) return undefined;
+  const s = String(raw ?? "").trim();
+  if (!/^retired/i.test(s)) return { active: true, retired_note: null };
+  return { active: false, retired_note: s.replace(/^retired\s*[—–-]?\s*/i, "") || null };
+}
+
 /** Split a list cell on commas/semicolons, trimming blanks. */
 export function splitList(raw: string | null | undefined, sep: RegExp = /[,;]/): string[] {
   if (raw == null) return [];

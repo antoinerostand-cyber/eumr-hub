@@ -36,7 +36,8 @@ describe("register export (v04 format)", () => {
     }
     const issues = out.sheets.get("Issue Register")!.rows.map((r) => r.values["Issue ID"]);
     expect(issues[0]).toBe("01");
-    expect(out.sheets.get("Sub Issues")!.rows).toHaveLength(66);
+    expect(out.sheets.get("Sub Issues")!.rows).toHaveLength(68); // 63 active + 5 marked "Retired — moved to the Coal workspace"
+    expect(out.sheets.get("Sub Issues")!.rows.filter((r) => String(r.values["Status"]).startsWith("Retired"))).toHaveLength(5);
     expect(out.sheets.get("Baseline Sub Issues")!.rows).toHaveLength(69);
     const nov = out.sheets.get("Monthly History")!.rows.filter((r) => String(r.values["Period key (YYYY-MM|ID)"]).startsWith("2026-11|"));
     expect(nov).toHaveLength(66);
@@ -61,7 +62,7 @@ describe("register export (v04 format)", () => {
 
     // the platform version wins over the original workbook
     const old = await runImport({ file: WORKBOOK_V04, commit: false, connectionString: process.env.DATABASE_OWNER_URL! });
-    expect(old.log.some((l) => l.code === "local_edit_preserved" && l.key === "03")).toBe(true);
+    expect(old.errors).toBe(0); // the workbook itself has not changed since it was imported: nothing to apply
     const title = await owner((c) => c.query("select title from app.issues where code = '03'"));
     expect(title.rows[0].title).toMatch(/edited in platform/);
     const r900 = await owner((c) => c.query("select count(*)::int n from app.sources where code = 'R900'"));

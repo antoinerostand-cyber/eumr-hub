@@ -2,7 +2,7 @@
  * Deterministic report builders from authorised structured data (no AI). Each report lists the
  * record IDs it includes; a saved snapshot is readable only by users who can read all of them.
  */
-import type { Db } from "./db";
+import { switchWorkspace, type Db } from "./db";
 import { defaultMonth, monthView, stageTerms } from "./monthly";
 import { dashboard, getIssue, issueDetail, listIssues, listPilots, listActions } from "./queries";
 
@@ -24,6 +24,7 @@ export async function buildReport(db: Db, template: string, param: string): Prom
   if (template === "issue") {
     const issue = await getIssue(db, param);
     if (!issue) return null;
+    await switchWorkspace(db, issue.workspace);
     const d = await issueDetail(db, issue.id);
     const period = await defaultMonth(db);
     const month = period ? await monthView(db, period) : null;

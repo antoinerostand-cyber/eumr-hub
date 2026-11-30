@@ -6,7 +6,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { withSystem, withUser } from "@/lib/db";
+import { withSystem, withUser, WORKSPACES, WS_COOKIE } from "@/lib/db";
 import { clearThrottle, getCurrentUser, requireUser, SESSION_COOKIE, throttle } from "@/lib/auth";
 import { hashPassword, newToken, passwordPolicyError, sha256, verifyPassword } from "@/lib/passwords";
 import { ENTITIES, parseEntityForm } from "@/lib/entities";
@@ -72,6 +72,22 @@ export async function acceptInvitation(form: FormData) {
   redirect("/login?accepted=1");
 }
 
+// ------------------------------------------------------------------ workspace switch (Oil & Gas / Coal)
+const WS_TABLES = new Set(["issues", "sources", "organisations", "solutions", "regulatory_precedents", "pilots", "evidence_items", "investigation_actions"]);
+
+export async function setWorkspace(form: FormData) {
+  await requireUser();
+  const ws = str(form, "ws");
+  if (!(WORKSPACES as readonly string[]).includes(ws)) redirect("/");
+  (await cookies()).set(WS_COOKIE, ws, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false", maxAge: 60 * 60 * 24 * 365 });
+  // stay on the same kind of page (a list or the charts), never on a record of the other workspace
+  const ret = safePath(form.get("_return"));
+  const top = "/" + (ret.split("?")[0].split("/")[1] ?? "");
+  const listable = ["/", "/issues", "/communities", "/solutions", "/pilots", "/regulations", "/evidence", "/organisations", "/monthly", "/charts", "/actions", "/review", "/changes", "/reports", "/search"];
+  revalidatePath("/", "layout");
+  redirect(listable.includes(top) ? top : "/");
+}
+
 // ------------------------------------------------------------------ entity create / update
 export async function saveEntity(form: FormData) {
   const user = await requireUser();
@@ -93,7 +109,9 @@ export async function saveEntity(form: FormData) {
         const code = await allocateCode(db, spec, values);
         // omit empty values so database defaults (e.g. jurisdiction 'EU', 'not_assessed') apply
         const provided = Object.fromEntries(Object.entries(values).filter(([, x]) => x !== null && x !== undefined));
-        await insertRow(db, spec.table, rid, { ...provided, code });
+        // new top-level records belong to the workspace selected in the header (questions follow their parent issue)
+        const ws = WS_TABLES.has(spec.table) ? { workspace: (await db.query("select app.current_ws() as w")).rows[0].w } : {};
+        await insertRow(db, spec.table, rid, { ...provided, ...ws, code });
         // optional links supplied with the create form (e.g. evidence → issues 03 and 19)
         for (const issueId of form.getAll("_link_issue").map(String).filter(isUuid)) {
           const linkKind = type === "evidence" ? "evidence_issue" : type === "solution" ? "solution_issue" : type === "pilot" ? "pilot_issue" : type === "precedent" ? "precedent_issue" : null;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
-import { withUser } from "@/lib/db";
+import { requestWorkspace, withUser } from "@/lib/db";
 import { actorRows } from "@/lib/actors";
 import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
 import { GapsChart, FamilyStages, ImplementationMap, MonthTable, RoleMatrixV04, StageByCommunity } from "@/components/monthCharts";
@@ -22,13 +22,15 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const chosen = ([] as string[]).concat(sp.c ?? []);
   const include = new Set(chosen.length ? chosen : CHARTS.map((c) => c.id));
   const subtitle = typeof sp.subtitle === "string" ? sp.subtitle.slice(0, 200) : "";
+  const ws = await requestWorkspace();
+  const wsName = ws === "coal" ? "Coal" : "Oil & Gas";
   const data = await withUser(user.id, async (db) => {
     const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
     if (!m.period) return { m, v: null, t: await stageTerms(db), rows: [], issueCount: 0 };
-    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), issueCount: Number((await db.query("select count(*) from app.issues")).rows[0].count) };
+    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), issueCount: Number((await db.query("select count(*) from app.issues where workspace = app.current_ws() and active")).rows[0].count) };
   });
   const { m, v, t } = data;
-  if (!v) return <><h1>Charts</h1><p className="unknown">No review month is available to you yet.</p></>;
+  if (!v) return <><h1>Charts — {wsName}</h1><p className="unknown">No review month is available to you yet.</p></>;
   const label = (c: string) => t.stages.find((s) => s.code === c)?.label ?? c;
   const st = monthStory(v, label);
   const body: Record<string, React.ReactNode> = {
@@ -42,7 +44,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   return (
     <div className="chart-pack">
       <div className="no-print">
-        <h1>Charts</h1>
+        <h1>Charts — {wsName}</h1>
         <MonthPicker months={m.months} current={v.period} action="/charts" />
         <form className="filters" method="get">
           <input type="hidden" name="month" value={v.period} />
@@ -60,7 +62,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
 
       <header className="report">
         <div className="masthead"><div className="rp">ROSTAND PARTNERS</div><div className="tag">Strategic Advisory · AI • Space • Energy • Climate • Geopolitics</div></div>
-        <h2 style={{ border: 0, fontSize: "1.4rem" }}>EUMR implementation — monthly review {v.period}</h2>
+        <h2 style={{ border: 0, fontSize: "1.4rem" }}>EUMR implementation ({wsName}) — monthly review {v.period}</h2>
         {subtitle && <p><strong>{subtitle}</strong></p>}
         <p className="small">Period {v.period}{v.status === "draft" ? " (DRAFT — not closed)" : ""} · compared with {v.prevPeriod}{v.prevStatus ? "" : " (no review on record)"} · coverage {v.assessed}/{v.total} active questions · generated for {user.displayName}</p>
         <div className="confidential">CONFIDENTIAL – for discussion. Implementation stages describe what has been specified, tested or used, and where; they are not a compliance determination or proof of emission reductions.</div>
@@ -81,7 +83,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
           <li>Colour = implementation stage for the month (G Route unresolved · D Design proposed · S Procedure specified · P Fieldwork in progress · U Used in a named setting · R Routine across target scope · X Not assessed). The full-test verdict (N1–E5, NA) is assessed independently and never converted from the stage.</li>
           <li>Comparison uses the immediately preceding calendar month only; nothing is carried forward into an unreviewed month.</li>
           <li>Counts are distinct active questions visible to the author of this pack. Questions in fieldwork are not pilots: several can belong to one pilot.</li>
-          <li>Actor families are a provisional grouping of the role map (27 Nov baseline).</li>
+          <li>Actor families are a provisional grouping of the role map ({ws === "coal" ? "coal register, 30 Nov" : "27 Nov baseline"}).</li>
         </ul>
         <p className="no-print"><Link href="/monthly">Monthly review →</Link></p>
       </section>

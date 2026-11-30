@@ -77,6 +77,18 @@ and the admin are deliberately **not** members and therefore see no seed content
 Real users: as `admin@example.org`, open **Admin → Invite a user**; the one-time invitation link is
 shown on screen (no e-mail is sent). Add the user to groups to give content access.
 
+## Two workspaces: Oil & Gas and Coal
+
+The header switch (**Oil & Gas | Coal**) selects the workspace. Each has its own issues, questions, actors, sources,
+solutions, regulations and monthly reviews; accounts, permissions and features are shared. Import the coal register once:
+
+```bash
+npm run import -- --file data/RP_EUMR_Coal_Implementation_Register_v01_2026-11-30.xlsx --commit
+```
+
+This also retires the coal-specific oil & gas items (#21, 09.03, 22.02 — kept as history) and adds the two validated
+replacement questions 09.04 and 22.04. Exports and backups produce one workbook per workspace.
+
 ## The platform is the reference (Excel is an export)
 
 Edit content in the application. To get a workbook: **Reports → Download the register (.xlsx)** (same sheets and
