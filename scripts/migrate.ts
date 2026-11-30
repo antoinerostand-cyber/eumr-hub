@@ -18,7 +18,8 @@ export async function migrate(connectionString = process.env.DATABASE_OWNER_URL!
     const app = new URL(process.env.DATABASE_URL!).username;
     const pub = new URL(process.env.DATABASE_PUBLIC_URL!).username;
     for (const f of files) {
-      const sqlRaw = fs.readFileSync(path.join(dir, f), "utf8");
+      // normalise line endings so a Windows checkout (CRLF) has the same checksum as the original (LF)
+      const sqlRaw = fs.readFileSync(path.join(dir, f), "utf8").replace(/^﻿/, "").replace(/\r\n/g, "\n");
       const sql = sqlRaw.replaceAll(":app_role", `"${app}"`).replaceAll(":public_role", `"${pub}"`);
       const sum = crypto.createHash("sha256").update(sqlRaw).digest("hex");
       const done = await c.query("select checksum from public.schema_migrations where name=$1", [f]);
