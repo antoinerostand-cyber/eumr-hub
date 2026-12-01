@@ -23,7 +23,7 @@ export function StageLegend({ t, withX = true }: { t: Terms; withX?: boolean }) 
   return (
     <div className="chart-legend">
       {t.stages.filter((s) => withX || s.code !== "X").map((s) => (
-        <span key={s.code} title={s.definition ?? ""}><svg className="swatch-svg" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" rx="2" fill={s.fill} stroke="#9aa3ad" /></svg> {s.label}</span>
+        <span key={s.code} className="lg-item" title={s.definition ?? ""}><svg className="swatch-svg" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" rx="2" fill={s.fill} stroke="#9aa3ad" /></svg> {s.label}</span>
       ))}
       <span className="small muted">▲ progressed · ▼ regressed since the previous month</span>
     </div>
