@@ -57,7 +57,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
           <a className="btn secondary" href={`/export/month${qs({ month: v.period, format: "xlsx" })}`}>Export month (XLSX)</a>
           <a className="btn secondary" href={`/export/month${qs({ month: v.period, format: "csv" })}`}>CSV</a>
         </form>
-        <p className="small muted">Print: “Save as PDF”, tick “Background graphics”. The same calculation feeds the charts, these sentences, the PDF and the exports.</p>
+        <p className="small muted">Print: “Save as PDF”. The same calculation feeds the charts, these sentences, the PDF and the exports.</p>
       </div>
 
       <header className="report">
@@ -65,7 +65,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
         <h2 style={{ border: 0, fontSize: "1.4rem" }}>EUMR implementation ({wsName}) — monthly review {v.period}</h2>
         {subtitle && <p><strong>{subtitle}</strong></p>}
         <p className="small">Period {v.period}{v.status === "draft" ? " (DRAFT — not closed)" : ""} · compared with {v.prevPeriod}{v.prevStatus ? "" : " (no review on record)"} · coverage {v.assessed}/{v.total} active questions · generated for {user.displayName}</p>
-        <div className="confidential">CONFIDENTIAL – for discussion. Implementation stages describe what has been specified, tested or used, and where; they are not a compliance determination or proof of emission reductions.</div>
+        <div className="confidential">CONFIDENTIAL – for discussion. Statuses describe how far each question has been addressed, and where; they are not a compliance determination or proof of emission reductions.</div>
         <h3>What the data says</h3>
         <ol className="key-messages">{CHARTS.filter((c) => include.has(c.id) && c.id !== "3").map((c) => <li key={c.id}><strong>{c.title}.</strong> {story[c.id]}</li>)}</ol>
       </header>

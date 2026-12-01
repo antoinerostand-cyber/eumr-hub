@@ -190,3 +190,9 @@ table.coverage .gap { color: #b0b0b0; }
 .badge.ev-ok { background: #d9efe4; color: #164b37; }
 .badge.ev-missing { background: #fbe3d1; color: #6b3200; }
 .badge.ev-arb { background: #e2e3fb; color: #2b2f78; }
+
+/* legend swatches are SVG so their colour prints even without "background graphics" */
+.swatch-svg { vertical-align: -2px; margin-right: 2px; }
+@media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.chart-legend > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.chart-legend .swatch-svg { flex: 0 0 auto; vertical-align: middle; margin: 0; }
