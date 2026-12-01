@@ -79,7 +79,7 @@ export async function setWorkspace(form: FormData) {
   await requireUser();
   const ws = str(form, "ws");
   if (!(WORKSPACES as readonly string[]).includes(ws)) redirect("/");
-  (await cookies()).set(WS_COOKIE, ws, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false", maxAge: 60 * 60 * 24 * 365 });
+  (await cookies()).set(WS_COOKIE, ws, { httpOnly: true, sameSite: "lax", path: "/", secure: process.env.COOKIE_SECURE === "true", maxAge: 60 * 60 * 24 * 365 });
   // stay on the same kind of page (a list or the charts), never on a record of the other workspace
   const ret = safePath(form.get("_return"));
   const top = "/" + (ret.split("?")[0].split("/")[1] ?? "");
@@ -342,6 +342,8 @@ export async function inviteUser(form: FormData) {
     await withUser(user.id, async (db) => {
       const u = await db.query<{ id: string }>("insert into app.users(email, display_name, affiliation, status) values ($1,$2,$3,'invited') returning id", [email, name, affiliation]);
       for (const r of roles) await db.query("insert into app.role_grants(user_id, role, granted_by) values ($1,$2,app.current_user_id())", [u.rows[0].id, r]);
+      // read-only reader: member of the Readers group (no role needed)
+      if (str(form, "reader") === "yes") await db.query("insert into app.group_members(group_id, user_id, added_by) select id, $1, app.current_user_id() from app.groups where slug = 'readers' on conflict do nothing", [u.rows[0].id]);
       await db.query("select app.create_invitation($1,$2,$3)", [u.rows[0].id, sha256(token), 72]);
     });
   } catch (e) {

@@ -36,4 +36,5 @@ export const U = {
   contributorB: "contributor.b@example.org",
   colleagueA: "colleague.a@example.org",
   admin: "admin@example.org",
+  reader: "reader@example.org",
 };

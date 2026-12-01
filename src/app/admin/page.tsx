@@ -36,7 +36,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <label>E-mail<input name="email" type="email" required /></label>
             <label>Display name<input name="display_name" required /></label>
             <label>Affiliation (informational only)<input name="affiliation" /></label>
-            <fieldset><legend className="small">Roles</legend><div className="checks">{ROLES.map((r) => <label key={r}><input type="checkbox" name="roles" value={r} defaultChecked={r === "researcher"} /> {r}</label>)}</div></fieldset>
+            <fieldset><legend className="small">Access</legend>
+              <label><input type="checkbox" name="reader" value="yes" /> <strong>Read-only reader</strong> (Readers group: sees everything shared with the team, cannot edit — leave the roles below unticked)</label>
+            </fieldset>
+            <fieldset><legend className="small">Roles (for people who edit)</legend><div className="checks">{ROLES.map((r) => <label key={r}><input type="checkbox" name="roles" value={r} defaultChecked={r === "researcher"} /> {r}</label>)}</div></fieldset>
             <button type="submit">Create invitation</button>
           </form>
           <h2>Users</h2>

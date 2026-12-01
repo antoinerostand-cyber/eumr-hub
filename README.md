@@ -74,6 +74,7 @@ Demo identities: `researcher@`, `coordinator@`, `reviewer@`, `publisher@`, `publ
 shared with the *Core research team* group (edit) and *Taxonomy coordinators* (manage); contributors
 and the admin are deliberately **not** members and therefore see no seed content.
 
+Read-only readers: **Admin → Invite a user → tick "Read-only reader"** (Readers group; demo account `reader@`).
 Real users: as `admin@example.org`, open **Admin → Invite a user**; the one-time invitation link is
 shown on screen (no e-mail is sent). Add the user to groups to give content access.
 

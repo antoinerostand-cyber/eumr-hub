@@ -20,6 +20,7 @@ export const DEMO_USERS = [
   { email: "contributor.a@example.org", name: "Demo Contributor A", aff: "Synthetic Org Alpha", roles: ["contributor"], groups: [] },
   { email: "contributor.b@example.org", name: "Demo Contributor B", aff: "Synthetic Org Beta", roles: ["contributor"], groups: [] },
   { email: "colleague.a@example.org", name: "Demo Colleague of A", aff: "Synthetic Org Alpha", roles: ["contributor"], groups: [] },
+  { email: "reader@example.org", name: "Demo Reader", aff: "External reader (demo)", roles: [], groups: ["readers"] },
   { email: "admin@example.org", name: "Demo Technical Admin", aff: "Operations (demo)", roles: ["admin", "importer"], groups: [] },
 ];
 
