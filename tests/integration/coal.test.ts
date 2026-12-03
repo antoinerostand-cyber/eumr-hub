@@ -25,7 +25,7 @@ describe("coal workspace", () => {
     expect(r.rows.map((x) => x.code)).toEqual(Array.from({ length: 18 }, (_, i) => `C${String(i + 1).padStart(2, "0")}`));
     expect(r.rows.every((x) => x.n === 3)).toBe(true);
     const counts = await owner((c) => c.query(`select (select count(*) from app.organisations where workspace = 'coal')::int o, (select count(*) from app.sources where workspace = 'coal')::int s,
-      (select count(*) from app.solutions where workspace = 'coal')::int sol, (select count(*) from app.regulatory_precedents where workspace = 'coal')::int reg,
+      (select count(*) from app.solutions s join app.records r on r.id = s.id where s.workspace = 'coal' and r.source_row is not null)::int sol, (select count(*) from app.regulatory_precedents where workspace = 'coal')::int reg,
       (select count(*) from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.workspace = 'coal')::int roles`));
     expect(counts.rows[0]).toEqual({ o: 41, s: 39, sol: 10, reg: 19, roles: 164 });
   });

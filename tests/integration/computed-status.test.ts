@@ -35,6 +35,17 @@ describe("status computed from linked records", () => {
     expect(e.rows.every((x) => x.claim === x.observed_milestone)).toBe(true);
   });
 
+  it("after the proposed links, no November status is higher than its records support", async () => {
+    for (const ws of ["og", "coal"]) {
+      const m = await inWs(U.researcher, ws, (db) => computedStatuses(db));
+      const obs = await owner((c) => c.query(`select o.sub_issue_id, o.readiness from app.observations o join app.sub_issues s on s.id = o.sub_issue_id
+        where o.period = '2026-11' and o.is_current and s.active and s.workspace = $1 and o.readiness is not null`, [ws]));
+      const rank: Record<string, number> = { open: 1, candidate_solutions: 2, under_validation: 3, partially_resolved: 4, resolved: 5 };
+      const lower = obs.rows.filter((o) => rank[computedOf(m, o.sub_issue_id).status] < rank[o.readiness]);
+      expect(lower, ws).toHaveLength(0);
+    }
+  });
+
   it("only counts records the viewer may read", async () => {
     const m = await inWs(U.contributorB, "og", (db) => computedStatuses(db));
     expect(m.size).toBe(0);

@@ -142,10 +142,13 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
           const nk = NATURAL_KEYS[p.type];
           const found = await c.query<{ id: string }>(
             `select t.id from app.${ident(p.type)} t join app.records r on r.id = t.id where ${nk.map((k, i) => `t.${ident(k)} = $${i + 1}`).join(" and ")}
-             ${p.type === "observations" ? "and t.is_current" : ""}${p.type === "sub_issues" ? " and t.active" : ""} and r.import_key is null limit 1`, nk.map((k) => nkVals[k]));
+             ${p.type === "observations" ? "and t.is_current" : ""}${p.type === "sub_issues" ? " and t.active" : ""}
+             and (r.import_key is null or r.import_key like 'links|%' or r.import_key like 'acts|%')
+             order by (r.import_key is null) desc limit 1`, nk.map((k) => nkVals[k]));
           if (found.rowCount) {
             const id = found.rows[0].id;
-            await c.query("update app.records set import_key = $2 where id = $1", [id, p.key]);
+            // platform-created records take the workbook key; seeded records keep theirs (the seed scripts look them up by it)
+            await c.query("update app.records set import_key = $2 where id = $1 and import_key is null", [id, p.key]);
             prior = { record_type: p.type, import_key: p.key, id, import_hash: "", locally_modified: true };
             ids.set(`${p.type}|${p.key}`, id);
           }

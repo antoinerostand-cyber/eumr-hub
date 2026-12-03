@@ -18,7 +18,8 @@ describe("workbook import (actual data)", () => {
     expect(Number((await owner((c) => c.query(`select count(*) from app.communities`))).rows[0].count)).toBe(4);
     expect(Number((await owner((c) => c.query(`select count(*) from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.workspace = 'og'`))).rows[0].count)).toBe(110);
     expect(await count("organisations")).toBe(22);
-    expect(await count("solutions")).toBe(9);
+    // imported solutions (records created later in the platform are excluded)
+    expect(Number((await owner((c) => c.query(`select count(*) from app.solutions s join app.records r on r.id = s.id where s.workspace = 'og' and r.source_row is not null`))).rows[0].count)).toBe(9);
     // imported sources (other suites may add records in the platform)
     expect(Number((await owner((c) => c.query(`select count(*) from app.sources s join app.records r on r.id = s.id where s.workspace = 'og' and r.source_row is not null`))).rows[0].count)).toBe(41);
   });
@@ -28,7 +29,7 @@ describe("workbook import (actual data)", () => {
     expect(r.rows[0].codes.split(",")).toEqual(Array.from({ length: 22 }, (_, i) => String(i + 1).padStart(2, "0")));
     const bad = await owner((c) => c.query(`select s.code from app.sub_issues s join app.issues i on i.id = s.parent_issue_id where s.code not like i.code || '.%'`));
     expect(bad.rowCount).toBe(0);
-    const sol = await owner((c) => c.query(`select code from app.solutions where workspace = 'og' order by code`));
+    const sol = await owner((c) => c.query(`select s.code from app.solutions s join app.records r on r.id = s.id where s.workspace = 'og' and r.source_row is not null order by s.code`));
     expect(sol.rows.map((x) => x.code)).toEqual(["SOL-001", "SOL-002", "SOL-003", "SOL-004", "SOL-005", "SOL-006", "SOL-007", "SOL-008", "SOL-009"]);
     const src = await owner((c) => c.query(`select count(*) from app.sources where code in ('R01','A01','A02')`));
     expect(Number(src.rows[0].count)).toBe(3);

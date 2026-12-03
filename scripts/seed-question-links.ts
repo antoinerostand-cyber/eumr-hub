@@ -2,6 +2,7 @@
  * Proposed links between questions and the records that support their status (prepared 2026-12-03, TO VALIDATE):
  *  1. solutions → the questions they address (solutions were linked to issues only);
  *  2. the SOL-001 pilot → the questions it tests;
+ *  2b. new solution records for approaches the reviews cite (laws, Commission guidance, protocols, methods);
  *  3. evidence items created from the owner's own November reviews when they cite a named case:
  *     "test in progress" (status Under validation) or "demonstrated result" (status Partially resolved).
  * Nothing is invented: evidence text and sources are copied from the November review of the question.
@@ -65,12 +66,129 @@ export const PILOT_LINKS: Record<string, [string, string][]> = {
   "PIL-001": [["01.01", "The pilot tests producer identification on the cargo."], ["02.03", "The pilot tests data transfer across intermediaries."], ["03.01", "The pilot tests the chain of title."]],
 };
 
+
+/**
+ * New solution records for approaches that the November reviews cite but that had no solution record
+ * (laws, Commission guidance, protocols, methods). Each lists the sources it comes from and the questions it addresses.
+ */
+type NewSolution = { key: string; workspace: "og" | "coal"; title: string; provider: string; type: string; description: string; gap: string; sourceIds?: string[]; questions: [string, string][] };
+export const NEW_SOLUTIONS: NewSolution[] = [
+  // ---- oil & gas
+  { key: "og-eumr-operator-obligations", workspace: "og", title: "EU Methane Regulation — operator obligations (LDAR, repair deadlines, venting and flaring, exceptions)",
+    provider: "EU legislator (Regulation (EU) 2024/1787)", type: "regulatory_guidance",
+    description: "Regulation (EU) 2024/1787 specifies LDAR, repair deadlines, venting and flaring restrictions, exceptions and record-keeping. https://eur-lex.europa.eu/eli/reg/2024/1787/oj",
+    gap: "A legal requirement, not proof of practice: an actual deferral, repair and exception file is still needed.",
+    questions: [["11.03", "Repair deadlines, exceptions and record-keeping are specified."], ["12.03", "Exceptions and documentation duties are specified."]] },
+  { key: "og-third-country-route", workspace: "og", title: "Third-country equivalence route (Art. 28(5)(b) and 28(6)) and Commission criteria",
+    provider: "EU legislator / European Commission", type: "regulatory_guidance",
+    description: "Article 28 provides a route to a third-country determination; Commission guidance lists the evidence expected on MRV and enforcement. An article-by-article crosswalk is the proposed comparison method.",
+    gap: "No determination for a named country yet; the implementing act on the procedure is expected (see Commission acts IA-005).",
+    questions: [["15.01", "Article 28(6) identifies the route."], ["15.02", "Published criteria on MRV and enforcement evidence."], ["15.03", "The legal route exists; scope for a named country to agree."],
+      ["09.02", "Article-by-article crosswalk proposed for alternative regimes."]] },
+  { key: "og-commission-importer-guidance", workspace: "og", title: "Commission guidance on import requirements (importer Q&A)",
+    provider: "European Commission (DG ENER)", type: "regulatory_guidance",
+    description: "Commission web guidance on import requirements: missing data, reasonable efforts, reporting cases. https://energy.ec.europa.eu/topics/carbon-management-and-fossil-fuels/methane-emissions/methane-regulation-import-requirements_en",
+    gap: "Guidance, not a decision on a specific dossier.",
+    questions: [["01.03", "Explains how an importer justifies missing data."], ["04.02", "Criteria for documenting reasonable efforts."]] },
+  { key: "og-catf-intensity-methods", workspace: "og", title: "Methane-intensity calculation and allocation methods (CATF, 2026)",
+    provider: "Clean Air Task Force", type: "methodology",
+    description: "Published methods for production boundaries, allocation through commingled streams and portfolio intensity. https://www.catf.us/wp-content/uploads/2026/02/methane-intensity-oil-gas-production.pdf",
+    gap: "Combining portfolios, co-products and partial lots, and boundary differences between producers, remain open.",
+    questions: [["05.01", "Allocation of intensity through commingled streams."], ["05.03", "Production allocation methods for portfolios."], ["18.03", "Comparison design across producers."]] },
+  { key: "og-france-implementation", workspace: "og", title: "French national implementation (reporting process, responsibilities, submission instructions)",
+    provider: "French Ministry for Ecological Transition", type: "regulatory_guidance",
+    description: "National page describing the reporting process, institutional responsibilities and submission requirements. https://www.ecologie.gouv.fr/politiques-publiques/reduction-emissions-methane-secteur-lenergie",
+    gap: "Staffing, caseload and processing times are not documented.",
+    questions: [["16.01", "National reporting process and responsibilities described."], ["19.03", "National submission and confidentiality instructions."]] },
+  { key: "og-transition-tracking", workspace: "og", title: "Penalties recommendation (EU) 2026/1835 and agreed targeted amendment (transition dates)",
+    provider: "European Commission / EU co-legislators", type: "regulatory_guidance",
+    description: "Recommendation (EU) 2026/1835 on penalties and the provisional agreement on the targeted amendment give a basis for tracking application dates. https://eur-lex.europa.eu/eli/reco/2026/1835/oj",
+    gap: "Dates are not binding until the amendment is published in the Official Journal (see Commission acts IA-002).",
+    questions: [["16.02", "Penalties guidance and the agreed dates."]] },
+  { key: "og-abatement-cost-data", workspace: "og", title: "Abatement cost curves and technology cost data (IEA Global Methane Tracker, US EPA Natural Gas STAR)",
+    provider: "IEA / US EPA", type: "institutional_research",
+    description: "Cost curves and technology cost data support appraisal of abatement investments. https://www.iea.org/reports/global-methane-tracker-2026",
+    gap: "Site-specific returns and measured abatement still need to be reconciled.",
+    questions: [["20.02", "Cost curves support investment appraisal."]] },
+  { key: "og-era-alberta-portfolio", workspace: "og", title: "Emissions Reduction Alberta methane funding portfolio",
+    provider: "Emissions Reduction Alberta", type: "operational_cases",
+    description: "A funded Alberta portfolio identifies methane-reduction projects for deployment.",
+    gap: "Does not quantify available crews, installation slots or rollout capacity.",
+    questions: [["20.03", "Funded portfolio of projects identified."]] },
+  // ---- coal
+  { key: "coal-eumr-mine-obligations", workspace: "coal", title: "EU Methane Regulation — coal mine obligations (Arts 19–26, Annexes VI–VIII)",
+    provider: "EU legislator (Regulation (EU) 2024/1787)", type: "regulatory_guidance", sourceIds: ["LAW"],
+    description: "Source boundary, measurement (continuous shaft and drainage, quarterly surface factors, post-mining factors), venting and flaring restrictions, notifications, closed and abandoned mines, mitigation plans, inspections.",
+    gap: "Legal requirements: compliance in a named mine still needs its own records.",
+    questions: [["C01.02", "Article 19 defines source classes."], ["C01.03", "Annex VI separates mine and station reporting."], ["C02.02", "Article 20 sets metering criteria."],
+      ["C03.01", "Quarterly deposit-specific factors required."], ["C04.01", "Continuous measurement of vented and flared releases."], ["C04.03", "Article 22 design criterion for flaring."],
+      ["C05.01", "Article 19 includes on-site post-mining activities."], ["C05.02", "Article 20(5) post-mining factors."], ["C07.01", "Article 22(2) thresholds for non-coking mines."],
+      ["C07.02", "Article 22(3) delegated act for coking coal."], ["C09.02", "Article 22(1) exception conditions."], ["C09.03", "Article 23 notification duties."],
+      ["C10.03", "Article 25 monitoring exits and flooded-mine exemptions."], ["C11.01", "Closed, abandoned and alternative-use distinctions."], ["C11.02", "Article 26 mitigation plans."],
+      ["C16.02", "Inspection and enforcement powers."]] },
+  { key: "coal-reco-2026-1834", workspace: "coal", title: "Commission Recommendation (EU) 2026/1834 — compliance documents, model clauses and quantity matching (coal)",
+    provider: "European Commission", type: "regulatory_guidance", sourceIds: ["CLAUSE"],
+    description: "The 2026 recommendation covers coal: model contract clauses, compliance documents and documentary quantity matching. https://eur-lex.europa.eu/eli/reco/2026/1834/oj/eng",
+    gap: "No reviewed coal cargo demonstrates authority acceptance across the chain.",
+    questions: [["C12.02", "Matching controls for blended parcels."], ["C13.02", "Model clauses to secure upstream evidence."], ["C13.03", "Compliance documents without duplicate claims."],
+      ["C15.02", "Documentary quantity matching for blends."], ["C17.02", "Clause template for steel buyers."]] },
+  { key: "coal-art28-route", workspace: "coal", title: "Article 28 importer route for coal and Commission importer guidance",
+    provider: "EU legislator / European Commission", type: "regulatory_guidance", sourceIds: ["LAW", "GUIDE"],
+    description: "Article 28 points coal to Article 20-equivalent MRV with verification under Arts 8–9; Article 28(6) gives the third-country route; Commission guidance explains importer duties.",
+    gap: "No written acceptance of an imported coal dossier, and no country recognition for coal, verified so far.",
+    questions: [["C14.01", "Article 28 points coal to Article 20."], ["C14.02", "Verification requirements and importer guidance."], ["C14.03", "The legal route for a verified dossier."],
+      ["C18.02", "Article 28(6) recognition route."], ["C13.01", "Importer information requirements."]] },
+  { key: "coal-france-import-instructions", workspace: "coal", title: "French import declaration instructions for coal",
+    provider: "French Ministry for Ecological Transition", type: "regulatory_guidance", sourceIds: ["FR"],
+    description: "France specifies the coal information required in import declarations.",
+    gap: "An instruction is distinct from an accepted complete dossier.",
+    questions: [["C13.01", "Coal information for import declarations."], ["C13.03", "National instructions for compliance documents."]] },
+  { key: "coal-unece-guidance", workspace: "coal", title: "UNECE best practice guidance on coal mine methane and ventilation-air methane",
+    provider: "UNECE", type: "methodology", sourceIds: ["VAM"],
+    description: "Guidance on site-specific ventilation safety, drainage and ventilation-air methane mitigation.",
+    gap: "Readiness at a commercial shaft and safety acceptance must be shown site by site.",
+    questions: [["C07.03", "Site-specific ventilation safety guidance."], ["C08.02", "Studies and testing path for VAM projects."], ["C18.03", "Reference methods to transfer between basins."]] },
+  { key: "coal-national-measurement-rules", workspace: "coal", title: "National coal methane measurement and reporting rules (Australia NGER, US 40 CFR 98 subpart FF, others)",
+    provider: "National regulators", type: "regulatory_guidance", sourceIds: ["AUS", "USA"],
+    description: "Benchmarks for underground and open-cut measurement, factors and reporting, usable as comparators in a crosswalk.",
+    gap: "Materially different scopes; a safety or inventory rule covers only part of the EU test.",
+    questions: [["C03.01", "Australian measurement rules as comparator."], ["C14.01", "National rules supply crosswalk inputs."], ["C18.01", "Benchmarks for equivalent sources and methods."], ["C18.03", "International cases as candidate methods."]] },
+  { key: "coal-mars-alerts", workspace: "coal", title: "UNEP MARS satellite alerts extended to coal",
+    provider: "UNEP IMEO", type: "operational_cases", sourceIds: ["MARS"],
+    description: "Satellite methane alerts now cover coal mines and are notified to governments and operators.",
+    gap: "A coal-specific closure series covering the full test is not yet established.",
+    questions: [["C06.03", "Independent observation to verify closure and recurrence."], ["C17.03", "Measurement infrastructure for buyer engagement."]] },
+  { key: "coal-supply-chain-transparency", workspace: "coal", title: "Coal supply-chain transparency precedents (Dutch Coal Covenant, trade statistics)",
+    provider: "Dutch coal covenant parties / UN Comtrade", type: "operational_cases", sourceIds: ["CHAIN", "TRADE"],
+    description: "Transparency precedents and trade statistics identify origin countries and suppliers.",
+    gap: "Neither traces a specific EU shipment to a mine.",
+    questions: [["C12.01", "Origin countries and suppliers identified."], ["C05.03", "Bridge between mine metrics and traded product."]] },
+  { key: "coal-amendment-tracking", workspace: "coal", title: "Targeted amendment of the Methane Regulation — legislative calendar (coal provisions)",
+    provider: "EU co-legislators", type: "regulatory_guidance", sourceIds: ["DEAL", "TEXT", "EP", "AGENDA"],
+    description: "Agreed text, Parliament first-reading position (26 November 2026) and provisional Council agenda.",
+    gap: "Check the Official Journal before changing operative dates.",
+    questions: [["C16.03", "Calendar changes to track."]] },
+];
+
+/** Further links from existing solutions to questions whose November review relies on them. */
+export const EXTRA_SOLUTION_LINKS: Record<string, [string, string][]> = {
+  "SOL-002": [["10.02", "OGMP guidance on annual reporting and sampling."], ["10.03", "OGMP guidance on uncertainty."], ["18.03", "Common OGMP reporting guidance for comparison."],
+    ["17.02", "OGMP implementation plan template for joint mitigation planning."]],
+  "SOL-004": [["10.02", "The EEMDL protocol covers annual reporting and sampling."], ["18.02", "The protocol specifies QA/QC and data management."]],
+  "SOL-006": [["01.03", "The recommendation covers missing-data situations."], ["02.02", "Model clause on disclosure and confidential information."],
+    ["04.01", "Optional model language along a contract chain."], ["04.02", "Context for documenting reasonable efforts."], ["05.01", "Quantity caps for commingled streams."],
+    ["05.03", "Partial lots and portfolio conditions."], ["14.01", "EU criteria to design a common pilot."], ["16.03", "Consideration of another authority's decision."],
+    ["19.03", "Submission and confidentiality requirements."]],
+  "CO-S02": [["C15.03", "Mine-level datasets for measured change."], ["C17.02", "Collaborative route for steel buyers (Steel Methane Programme)."], ["C17.03", "Engagement and measurement infrastructure."]],
+  "CO-S10": [["C11.02", "Cash-flow model to finance mitigation plans."]],
+};
+
 export async function seedQuestionLinks(connectionString: string, commit: boolean) {
   const c = new Client({ connectionString });
   await c.connect();
   const report: string[] = [];
   const unresolved: string[] = [];
-  const counts = { solution: 0, pilot: 0, evidence: 0, kept: 0 };
+  const counts = { solution: 0, pilot: 0, evidence: 0, kept: 0, newSolutions: 0 };
   try {
     await c.query("begin");
     await c.query("select set_config('app.user_id', $1, true)", [SYSTEM]);
@@ -86,7 +204,36 @@ export async function seedQuestionLinks(connectionString: string, commit: boolea
     const question = async (code: string) =>
       (await c.query<{ id: string }>("select id from app.sub_issues where code = $1 and taxonomy_version = 'v03' and active", [code])).rows[0]?.id;
 
-    for (const [sol, links] of Object.entries(SOLUTION_LINKS)) {
+    // new solution records (created once; codes allocated after the highest existing code)
+    const newCodes = new Map<string, string>();
+    for (const ns of NEW_SOLUTIONS) {
+      const r = await record("solutions", KEY(`newsol|${ns.key}`));
+      if (r.created) {
+        const prefix = ns.workspace === "coal" ? "CO-S" : "SOL-";
+        const n = (await c.query<{ n: number }>(`select coalesce(max(substring(code from length($1) + 1)::int), 0) + 1 as n from app.solutions where code ~ ('^' || $1 || '[0-9]+$')`, [prefix])).rows[0].n;
+        const code = prefix + String(n).padStart(ns.workspace === "coal" ? 2 : 3, "0");
+        await c.query(`insert into app.solutions(id, code, workspace, title, provider_text, solution_type, description, gap_next_step, maturity, regulatory_status, evidence_quality)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,'not_assessed','not_assessed','{}')`, [r.id, code, ns.workspace, ns.title, ns.provider, ns.type, `${ns.description}\n\n${TAG} solution record created from the sources cited in the November reviews.`, ns.gap]);
+        newCodes.set(ns.key, code);
+        counts.newSolutions++;
+        report.push(`new solution ${code} ${ns.title}`);
+        for (const sid of ns.sourceIds ?? []) {
+          const src = (await c.query<{ id: string }>("select id from app.sources where code = $1 and workspace = $2", [sid, ns.workspace])).rows[0];
+          if (!src) { unresolved.push(`${code}: source ${sid} not found`); continue; }
+          const l = await record("solution_sources", KEY(`newsol|${ns.key}|src|${sid}`));
+          if (l.created) await c.query("insert into app.solution_sources(id, solution_id, source_id) values ($1,$2,$3)", [l.id, r.id, src.id]);
+        }
+      } else {
+        newCodes.set(ns.key, (await c.query<{ code: string }>("select code from app.solutions where id = $1", [r.id])).rows[0].code);
+      }
+    }
+    await c.query(`insert into app.code_counters(prefix, next_value) select 'SOL', coalesce(max(substring(code from 5)::int),0)+1 from app.solutions where code ~ '^SOL-[0-9]+$'
+      on conflict (prefix) do update set next_value = greatest(app.code_counters.next_value, excluded.next_value)`);
+    const allLinks: [string, [string, string][]][] = [
+      ...Object.entries(SOLUTION_LINKS), ...Object.entries(EXTRA_SOLUTION_LINKS),
+      ...NEW_SOLUTIONS.map((ns) => [newCodes.get(ns.key)!, ns.questions] as [string, [string, string][]]),
+    ];
+    for (const [sol, links] of allLinks) {
       const s = (await c.query<{ id: string }>("select id from app.solutions where code = $1", [sol])).rows[0];
       if (!s) { unresolved.push(`solution ${sol} not found`); continue; }
       for (const [q, why] of links) {
@@ -133,7 +280,7 @@ export async function seedQuestionLinks(connectionString: string, commit: boolea
         report.push(`evidence ${code} (${kind}) → ${o.code}`);
       } else counts.kept++;
     }
-    report.unshift(`solution → question links created: ${counts.solution}; pilot → question links: ${counts.pilot}; evidence items from November reviews: ${counts.evidence}; already present (kept): ${counts.kept}`);
+    report.unshift(`new solution records: ${counts.newSolutions}; solution → question links created: ${counts.solution}; pilot → question links: ${counts.pilot}; evidence items from November reviews: ${counts.evidence}; already present (kept): ${counts.kept}`);
     await c.query(commit ? "commit" : "rollback");
   } catch (e) {
     await c.query("rollback");
