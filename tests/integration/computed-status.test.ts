@@ -51,3 +51,33 @@ describe("status computed from linked records", () => {
     expect(m.size).toBe(0);
   });
 });
+
+describe("validation of proposals", () => {
+  it("lists pending proposals by question and lets a coordinator approve or remove them", async () => {
+    const { listProposals } = await import("../../src/lib/proposals");
+    const p = await inWs(U.coordinator, "og", (db) => listProposals(db, "og"));
+    expect(p.newSolutions.length).toBe(8);
+    const forQ = p.items.filter((i) => i.questionCode === "07.02");
+    expect(forQ.map((i) => i.code)).toContain("SOL-004");
+    // approve one link: it leaves the pending list
+    const link = forQ.find((i) => i.code === "SOL-004")!;
+    await inWs(U.coordinator, "og", (db) => db.query(`update app.records set review_status = 'approved_workspace' where id = any($1::uuid[]) and app.can_edit(id)`, [link.ids]));
+    const after = await inWs(U.coordinator, "og", (db) => listProposals(db, "og"));
+    expect(after.items.some((i) => i.ids.join() === link.ids.join())).toBe(false);
+    // a reader sees nothing to decide on (cannot edit)
+    const r = await inWs(U.reader, "og", (db) => db.query(`update app.records set review_status = 'approved_workspace' where id = any($1::uuid[]) and app.can_edit(id)`, [after.items[0].ids]));
+    expect(r.rowCount).toBe(0);
+  });
+
+  it("removing evidence archives it and the computed status no longer counts it", async () => {
+    const { listProposals } = await import("../../src/lib/proposals");
+    const p = await inWs(U.coordinator, "og", (db) => listProposals(db, "og"));
+    const ev = p.items.find((i) => i.kind === "evidence" && i.questionCode === "06.02")!;
+    await inWs(U.coordinator, "og", async (db) => {
+      await db.query("delete from app.evidence_links where evidence_id = $1", [ev.ids[0]]);
+      await db.query("update app.records set archived = true, review_status = 'rejected' where id = $1 and app.can_edit(id)", [ev.ids[0]]);
+    });
+    const m = await inWs(U.researcher, "og", (db) => computedStatuses(db));
+    expect(computedOf(m, await q("06.02")).status).toBe("candidate_solutions"); // SOL-002 still linked
+  });
+});

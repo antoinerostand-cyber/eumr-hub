@@ -196,3 +196,10 @@ table.coverage .gap { color: #b0b0b0; }
 @media print { * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .chart-legend > .lg-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .chart-legend .swatch-svg { flex: 0 0 auto; width: 14px; height: 14px; vertical-align: middle; margin: 0; }
+/* proposals review */
+.proposal-group { margin-bottom: 10px; }
+.proposal-list { list-style: none; padding: 0; margin: 0 0 8px; }
+.proposal-list li { padding: 6px 0; border-top: 1px solid var(--line); }
+.proposal-actions { display: inline-flex; gap: 6px; margin-left: 8px; }
+.proposal-actions form, .actions-cell form { display: inline; }
+.actions-cell { white-space: nowrap; }

@@ -363,3 +363,24 @@ test("status check compares chosen statuses with the linked records", async ({ p
   await expect(page.locator("main")).toContainText("From linked records");
   await expect(page.locator("main")).toContainText("Partially resolved");
 });
+
+test("proposals screen: grouped by question, validate and remove", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.goto("/review");
+  await page.click("text=open the validation screen");
+  await expect(page.locator("h1")).toContainText("Proposals to validate");
+  await expect(page.locator("main")).toContainText("New solution records");
+  const group = page.locator("section.proposal-group", { hasText: "Producer identification and provenance" });
+  await expect(group).toContainText("PIL-001");
+  const before = await group.locator(".proposal-list li").count();
+  await group.locator(".proposal-list li").first().locator("button:has-text('Validate')").click();
+  await expect(page.locator(".flash.ok")).toContainText("approved");
+  const after = await page.locator("section.proposal-group", { hasText: "Producer identification and provenance" }).locator(".proposal-list li").count();
+  expect(after).toBe(before - 1);
+  // a reader cannot decide
+  await logout(page);
+  await login(page, "reader@example.org");
+  await page.goto("/review/proposals");
+  await expect(page.locator(".flash.err")).toContainText("only reviewers and coordinators can decide");
+  await expect(page.locator("button:has-text('Validate')")).toHaveCount(0);
+});

@@ -15,12 +15,14 @@ export default async function ReviewPage() {
       order by (c.disposition = 'open') desc, r.created_at`)).rows,
     queue: (await db.query(`select r.id, r.record_type, r.review_status, r.access_level, r.updated_at, now() - r.updated_at as age
       from app.records r where r.review_status in ('submitted','triaged','in_review','changes_requested') and r.record_type <> 'challenges'
+        and coalesce(r.import_key, '') not like 'links|%'
       order by r.updated_at limit 200`)).rows,
     v: await loadVocab(db),
   }));
   return (
     <>
       <h1>Review queue</h1>
+      <p className="card"><strong>Proposals to validate</strong> (links between questions and solutions, pilots or evidence; new solution records): <Link href="/review/proposals">open the validation screen →</Link></p>
       <p className="lede">Only records you are authorised to see appear here. Reviewer decisions (review status) are kept separate from contributor disclosure permissions and from publication. Challenges never overwrite an assessment; disagreement can be documented.</p>
       <h2>Challenges ({challenges.length})</h2>
       {challenges.length ? (
