@@ -351,3 +351,15 @@ test("Commission implementing acts: list, instrument, separate dated events, lin
   await expect(page.locator("main")).toContainText("Commission acts that will settle this question");
   await expect(page.locator("main")).toContainText("IA-004");
 });
+
+test("status check compares chosen statuses with the linked records", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.goto("/charts");
+  await page.click("text=Status check: chosen statuses compared with the linked records");
+  await expect(page.locator("h1")).toContainText("Status check");
+  await page.goto("/charts/check?month=2026-11"); // an earlier test closes a synthetic December
+  await expect(page.locator("tr", { hasText: "07.02" })).toContainText("records higher");
+  await page.goto("/questions/06.02");
+  await expect(page.locator("main")).toContainText("From linked records");
+  await expect(page.locator("main")).toContainText("Partially resolved");
+});

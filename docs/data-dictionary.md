@@ -876,3 +876,11 @@ Generated from the live schema (migrations 001–011). Every table in `app` exce
 | `observations.readiness` | Status of the question for the month (vocab `readiness`: open, candidate_solutions, under_validation, partially_resolved, resolved); null = not assessed |
 | `observations.impl_code` | Now optional (former implementation stage, kept for history) |
 | `app.derive_readiness(stage, verdict)` | Conversion used for earlier reviews and imports without a status: the more prudent of stage (G→open, D/S→candidate, P→under validation, U→partially resolved, R→resolved) and verdict (N1→open, A2/T3→under validation, D4→partially resolved, E5→resolved) |
+
+
+## Migration 017 — status from records
+
+| Object | Meaning |
+|---|---|
+| `evidence_items.evidence_kind` | other / test_in_progress / demonstrated_result (used by the computed status) |
+| `app.pilot_questions` | Pilot ↔ active question, with rationale |

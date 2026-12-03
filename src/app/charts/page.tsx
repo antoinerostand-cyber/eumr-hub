@@ -57,6 +57,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
           <a className="btn secondary" href={`/export/month${qs({ month: v.period, format: "xlsx" })}`}>Export month (XLSX)</a>
           <a className="btn secondary" href={`/export/month${qs({ month: v.period, format: "csv" })}`}>CSV</a>
         </form>
+        <p className="small"><Link href={`/charts/check?month=${v.period}`}>Status check: chosen statuses compared with the linked records →</Link></p>
         <p className="small muted">Print: “Save as PDF”. The same calculation feeds the charts, these sentences, the PDF and the exports.</p>
       </div>
 

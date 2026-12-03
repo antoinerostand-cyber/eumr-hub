@@ -66,6 +66,8 @@ export async function prepareTestDb() {
   if (!sc.committed) throw new Error(`test coal import failed: ${sc.errors} errors`);
   const { seedCommissionActs } = await import("../../scripts/seed-commission-acts");
   await seedCommissionActs(env.owner, true);
+  const { seedQuestionLinks } = await import("../../scripts/seed-question-links");
+  await seedQuestionLinks(env.owner, true);
   const { appPool } = await import("../../src/lib/db");
   await appPool().end();
   (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;

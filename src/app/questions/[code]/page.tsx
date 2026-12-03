@@ -5,6 +5,7 @@ import { switchWorkspace, withUser } from "@/lib/db";
 import { compare, monthView, prevPeriod, questionHistory, resolveMonth, stageTerms } from "@/lib/monthly";
 import { recordMeta } from "@/lib/queries";
 import { instrumentsForQuestion, lbl as actLbl, STATUS as ACT_STATUS } from "@/lib/acts";
+import { computedOf, computedStatuses } from "@/lib/computedStatus";
 import { loadVocab } from "@/lib/vocab";
 import { RecordPanel } from "@/components/forms";
 import { Empty, Flash, SourceList, Text, type SP } from "@/components/ui";
@@ -36,7 +37,7 @@ export default async function QuestionPage({ params, searchParams }: { params: P
     const evidence = (await db.query(`select l.sub_issue_id, l.stance, e.code, e.claim from app.evidence_links l join app.evidence_items e on e.id = l.evidence_id where l.sub_issue_id = any($1::uuid[]) order by e.code`, [allIds])).rows;
     const sources = (await db.query(`select distinct on (s.code, l.sub_issue_id) l.sub_issue_id, s.code, s.title from app.sub_issue_sources l join app.sources s on s.id = l.source_id where l.sub_issue_id = any($1::uuid[]) order by s.code`, [allIds])).rows;
     const solutions = (await db.query(`select l.sub_issue_id, l.coverage, so.code, so.title from app.solution_issue_links l join app.solutions so on so.id = l.solution_id where l.sub_issue_id = any($1::uuid[])`, [allIds])).rows;
-    return { q, m, mv, row, components, evidence, sources, solutions, viaCode, history: await questionHistory(db, q.id), acts: await instrumentsForQuestion(db, q.id), t: await stageTerms(db), meta: await recordMeta(db, q.id), v: await loadVocab(db) };
+    return { q, m, mv, row, components, evidence, sources, solutions, viaCode, history: await questionHistory(db, q.id), acts: await instrumentsForQuestion(db, q.id), computed: computedOf(await computedStatuses(db, [q.id]), q.id), t: await stageTerms(db), meta: await recordMeta(db, q.id), v: await loadVocab(db) };
   });
   if (!data) notFound();
   if ("legacyOnly" in data) redirect(`/sub-issues/${code}`);
@@ -70,6 +71,9 @@ export default async function QuestionPage({ params, searchParams }: { params: P
           {row ? (
             <>
               <p><span className="badge stage" style={{ background: stage?.fill, color: stage?.text, fontSize: 14 }}>{stage?.label}</span>{o?.setting && <> · <strong>{o.setting}</strong></>}</p>
+              <p className="small">From linked records: <span className="badge stage" style={{ background: st(data.computed.status)?.fill, color: st(data.computed.status)?.text }}>{st(data.computed.status)?.label}</span>{" "}
+                {data.computed.basis.length ? <span className="muted">({data.computed.basis.map((b) => `${b.kind} ${b.code}`).join(", ")})</span> : <span className="muted">(no linked solution, pilot, evidence or decision)</span>}
+                {" "}<Link href={`/charts/check?month=${mv!.period}`}>status check</Link></p>
               <p className="cmp">Compared with {mv!.prevPeriod}: {row.comparison}{(row.comparison === "Progressed" || row.comparison === "Regressed") && row.prev ? ` (${st(row.prev.readiness ?? "X")?.label} → ${stage?.label})` : ""}</p>
               {o ? (
                 <dl className="kv">

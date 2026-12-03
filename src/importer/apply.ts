@@ -196,7 +196,7 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
       const planned = new Set(plan.map((p) => `${p.type}|${p.key}`));
       const sameWorkspace = (key: string) => (workspace === "coal") === key.startsWith("coal|");
       for (const r of existing.rows) {
-        if (!sameWorkspace(r.import_key) || r.import_key.startsWith("acts|")) continue; // seeded records are not workbook records
+        if (!sameWorkspace(r.import_key) || r.import_key.startsWith("acts|") || r.import_key.startsWith("links|")) continue; // seeded records are not workbook records
         if (!planned.has(`${r.record_type}|${r.import_key}`)) log.push({ severity: "warning", code: "absent_from_workbook", message: `${r.record_type} ${r.import_key} exists from an earlier import but is not in this workbook; kept unchanged`, key: r.import_key });
       }
 

@@ -1,0 +1,42 @@
+/** Status computed from linked records, proposed links (to validate), and re-run idempotency. */
+import { describe, expect, it } from "vitest";
+import { seedQuestionLinks } from "../../scripts/seed-question-links";
+import { computedOf, computedStatuses } from "../../src/lib/computedStatus";
+import { withUser } from "../../src/lib/db";
+import { owner, uid, U } from "./helpers";
+
+const inWs = async <T>(email: string, ws: string, fn: Parameters<typeof withUser<T>>[1]) => withUser(await uid(email), fn, { workspace: ws });
+const q = (code: string) => owner(async (c) => (await c.query(`select id from app.sub_issues where code = $1 and taxonomy_version = 'v03' and active`, [code])).rows[0].id as string);
+
+describe("status computed from linked records", () => {
+  it("follows the rules: solution → candidate, pilot/test → under validation, demonstrated result → partially resolved, none → open", async () => {
+    const m = await inWs(U.researcher, "og", (db) => computedStatuses(db));
+    expect(computedOf(m, await q("09.01")).status).toBe("candidate_solutions"); // SOL-002 / SOL-004
+    expect(computedOf(m, await q("01.01")).status).toBe("under_validation");    // PIL-001 + test evidence
+    expect(computedOf(m, await q("06.02")).status).toBe("partially_resolved");  // demonstrated result
+    expect(computedOf(m, await q("04.03")).status).toBe("open");                // nothing linked
+    expect(computedOf(m, await q("01.01")).basis.map((b) => b.kind)).toEqual(expect.arrayContaining(["solution", "pilot", "evidence"]));
+    const coal = await inWs(U.researcher, "coal", (db) => computedStatuses(db));
+    expect(computedOf(coal, await q("C16.01")).status).toBe("partially_resolved");
+  });
+
+  it("marks every proposed link as submitted for review, and a second run creates nothing", async () => {
+    const pending = await owner((c) => c.query(`select distinct review_status from app.records where import_key like 'links|%'`));
+    expect(pending.rows).toEqual([{ review_status: "submitted" }]);
+    const r = await seedQuestionLinks(process.env.DATABASE_OWNER_URL!, true);
+    expect(r.unresolved).toEqual([]);
+    expect(r.report[0]).toMatch(/created: 0; pilot → question links: 0; evidence items from November reviews: 0/);
+  });
+
+  it("evidence copies the owner's November review text (nothing invented)", async () => {
+    const e = await owner((c) => c.query(`select e.claim, o.observed_milestone from app.evidence_items e join app.evidence_links l on l.evidence_id = e.id
+      join app.observations o on o.sub_issue_id = l.sub_issue_id and o.period = '2026-11' and o.is_current where e.evidence_kind <> 'other'`));
+    expect(e.rowCount).toBeGreaterThan(20);
+    expect(e.rows.every((x) => x.claim === x.observed_milestone)).toBe(true);
+  });
+
+  it("only counts records the viewer may read", async () => {
+    const m = await inWs(U.contributorB, "og", (db) => computedStatuses(db));
+    expect(m.size).toBe(0);
+  });
+});
