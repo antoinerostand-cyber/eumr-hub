@@ -19,9 +19,13 @@ type Instrument = {
   decision_expected?: string; notes?: string; parent?: string;
   events?: { kind: string; date?: string; date_status: string; source_url?: string; note: string }[];
   questions?: { code: string; rationale: string }[];
+  deadlines?: Deadline[];
 };
+type Deadline = { article: string; obligation: string; party: string; date: string; previous?: string; recurrence?: string; note?: string };
 type Case = { key: string; code: string; title: string; question: string; description?: string; unfavourable: string; acts: { act: string; state: string; note: string }[] };
 
+const AGREED_URL = "https://data.consilium.europa.eu/doc/document/ST-16229-2026-INIT/en/pdf";
+const NOT_CHECKED = "Previous date not checked against the 2024 text.";
 const AGREED = "Agreed text of the targeted amendment (Council doc. ST 16229/2026); article numbers to be checked against the text published in the Official Journal.";
 
 export const INSTRUMENTS: Instrument[] = [
@@ -42,6 +46,39 @@ export const INSTRUMENTS: Instrument[] = [
       { kind: "parliament_position", date: "2026-11-26", date_status: "actual", source_url: "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2026%2F0325%28COD%29", note: "European Parliament position at first reading." },
       { kind: "council_adoption", date: "2026-12-11", date_status: "provisional", source_url: "https://data.consilium.europa.eu/doc/document/CM-5244-2026-INIT/en/pdf", note: "Listed on a provisional Council agenda (situation at 30 Nov 2026)." },
       { kind: "oj_publication", date_status: "planned", note: "Date not known. Check the Official Journal before changing any binding date." },
+      { kind: "agreement", date: "2026-11-19", date_status: "actual", source_url: "https://energy.ec.europa.eu/topics/carbon-management-and-fossil-fuels/methane-emissions_en", note: "Provisional agreement between Parliament and Council: certain requirements postponed by 2 years." },
+      { kind: "other", date: "2026-11-20", date_status: "actual", source_url: AGREED_URL, note: "Permanent Representatives Committee (Coreper) endorsed the final compromise text (ST 16229/26)." },
+      { kind: "other", date: "2026-11-23", date_status: "actual", source_url: "https://oeil.europarl.europa.eu/oeil/en/procedure-file?reference=2026%2F0325%28COD%29", note: "ITRE/ENVI committee approval of the text agreed in interinstitutional negotiations." },
+    ],
+    // dates as written in the agreed text ST 16229/26; previous dates only where the text itself states them (recitals 2, 3, 9)
+    deadlines: [
+      { article: "Art. 12(2)(a)", party: "operators", date: "2026-02-05", recurrence: "and by 5 Feb 2027 and 5 Feb 2028",
+        obligation: "Operators in the EU: report source-level methane emissions, operated assets." },
+      { article: "Art. 12(2)(b)", party: "operators", date: "2027-02-05", recurrence: "and by 5 Feb 2028 and 5 Feb 2029",
+        obligation: "Operators in the EU: report source-level methane emissions, non-operated assets not reported under (a)." },
+      { article: "Art. 12(3)(a)", party: "operators", date: "2029-02-05", recurrence: "then every year by 31 May", note: NOT_CHECKED,
+        obligation: "Operators in the EU: source-level report complemented by site-level measurements, assessed by a verifier, operated assets." },
+      { article: "Art. 12(3)(b)", party: "operators", date: "2030-08-05", recurrence: "then every year by 31 May", note: NOT_CHECKED,
+        obligation: "Operators in the EU: source-level report complemented by site-level measurements, assessed by a verifier, non-operated assets." },
+      { article: "Art. 28(1)", party: "importers", date: "2030-05-31", previous: "2027-01-01", recurrence: "then every year",
+        note: "The first report covers supply in calendar year 2029 (reported in the press as '1 January 2029').",
+        obligation: "Importers: demonstrate and report that contracts concluded or renewed on or after 4 Aug 2024 cover only fuel subject to MRV equivalent at producer level." },
+      { article: "Art. 28(2)", party: "importers", date: "2030-05-31", recurrence: "then every year", note: NOT_CHECKED,
+        obligation: "Importers: report the results of their efforts for contracts concluded before 4 Aug 2024, with justification in case of failure." },
+      { article: "Art. 28(3)", party: "commission", date: "2027-12-31",
+        obligation: "Commission: implementing act defining methods to transfer methane-emissions information from producer to importer (advisory procedure)." },
+      { article: "Art. 28(5)", party: "commission", date: "2027-12-31",
+        obligation: "Commission: implementing act defining the criteria of sufficiently robust (equivalent) verification (advisory procedure)." },
+      { article: "Art. 28(6)", party: "commission", date: "2027-12-31", note: NOT_CHECKED,
+        obligation: "Commission: implementing act on the procedure and evidence for third-country equivalence (examination procedure)." },
+      { article: "Art. 29(1)", party: "union_producers_importers", date: "2030-08-05", previous: "2028-08-05", recurrence: "then every year by 31 May",
+        obligation: "EU producers and importers: report the methane intensity of crude oil, natural gas and coal placed on the EU market." },
+      { article: "Art. 29(2)", party: "union_producers_importers", date: "2031-08-05", previous: "2030-08-05", recurrence: "then every year by 31 May",
+        note: "Applies to supply contracts concluded or renewed after 5 Aug 2030.",
+        obligation: "EU producers and importers: demonstrate that methane intensity is below the maximum values set under Art. 29(6)." },
+      { article: "Art. 36(1)", party: "commission", date: "2028-01-01", previous: "2028-01-01", recurrence: "then every 5 years",
+        note: "Date unchanged; the content of the first report is widened (verifiers, compliance solutions, equivalence).",
+        obligation: "Commission: report to Parliament and Council on the application of the Regulation." },
     ],
     questions: [{ code: "16.02", rationale: "Application dates and transition depend on the final adopted text." }],
   },
@@ -137,6 +174,16 @@ export async function seedCommissionActs(connectionString: string, commit: boole
         if (e.created) await c.query("insert into app.instrument_events(id, instrument_id, event_kind, event_date, date_status, source_url, note) values ($1,$2,$3,$4,$5,$6,$7)",
           [e.id, r.id, ev.kind, ev.date ?? null, ev.date_status, ev.source_url ?? null, ev.note]);
       }
+      let newDeadlines = 0;
+      for (const d of ins.deadlines ?? []) {
+        const e = await record("instrument_deadlines", KEY(`${ins.key}|deadline|${d.article}`));
+        if (!e.created) continue;
+        newDeadlines++;
+        await c.query(`insert into app.instrument_deadlines(id, instrument_id, article, obligation, obligated_party, deadline_date, previous_date, recurrence, legal_status, source_url, note)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [e.id, r.id, d.article, d.obligation, d.party, d.date, d.previous ?? null, d.recurrence ?? null,
+          ins.text_status === "in_force" ? "in_force" : "agreed_text", AGREED_URL, d.note ?? null]);
+      }
+      if (newDeadlines) report.push(`created ${newDeadlines} deadline(s) on ${ins.code}`);
       for (const q of ins.questions ?? []) {
         const sub = (await c.query<{ id: string }>("select id from app.sub_issues where code = $1 and workspace = 'og' and taxonomy_version = 'v03' and active", [q.code])).rows[0];
         if (!sub) { unresolved.push(`${ins.code}: question ${q.code} not found among active oil & gas questions`); continue; }

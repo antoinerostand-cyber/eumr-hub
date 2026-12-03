@@ -9,6 +9,7 @@ import { safeUrl } from "@/lib/markdown";
 import { LinkForm, RecordPanel, Unlink } from "@/components/forms";
 import { Empty, Flash, fmtDate, Text, type SP } from "@/components/ui";
 import { addInstrumentEvent } from "@/server/actions";
+import { DeadlinesTable, type DeadlineRow } from "@/components/Deadlines";
 
 export default async function ActPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -49,6 +50,12 @@ export default async function ActPage({ params, searchParams }: { params: Promis
           {a.children.length > 0 && <>
             <h2>Instruments provided for by this text</h2>
             <ul>{a.children.map((c: { code: string; title: string; status: string; due_date: string | null }) => <li key={c.code}><Link href={`/acts/${c.code}`}>{c.code} {c.title}</Link> <span className="small muted">— {lbl(STATUS, c.status)}{c.due_date ? `, due ${fmtDate(c.due_date)}` : ""}</span></li>)}</ul>
+          </>}
+
+          {a.deadlines.length > 0 && <>
+            <h2>Deadlines set by this text</h2>
+            <p className="small muted">As written in the text. {a.text_status === "in_force" ? "" : "Not binding until the text is published in the Official Journal."}</p>
+            <DeadlinesTable rows={a.deadlines as DeadlineRow[]} />
           </>}
 
           <h2>Dated events</h2>

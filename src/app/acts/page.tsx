@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { canCreate, requireUser } from "@/lib/auth";
 import { requestWorkspace, withUser } from "@/lib/db";
-import { CASE_STATUS, EVENT_KIND, EVIDENCE, EVIDENCE_CLASS, KIND, lbl, listCases, listInstruments, STATUS, TEXT_STATUS } from "@/lib/acts";
+import { CASE_STATUS, EVENT_KIND, EVIDENCE, EVIDENCE_CLASS, KIND, lbl, listCases, listDeadlines, listInstruments, STATUS, TEXT_STATUS } from "@/lib/acts";
 import { Empty, Flash, fmtDate, type SP } from "@/components/ui";
+import { DeadlinesTable, type DeadlineRow } from "@/components/Deadlines";
 
 export default async function ActsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const ws = await requestWorkspace();
-  const { acts, cases } = await withUser(user.id, async (db) => ({ acts: await listInstruments(db), cases: await listCases(db) }));
+  const { acts, cases, deadlines } = await withUser(user.id, async (db) => ({ acts: await listInstruments(db), cases: await listCases(db), deadlines: await listDeadlines(db) }));
   const groups = TEXT_STATUS.map(([code, label]) => ({ code, label, rows: acts.filter((a) => a.text_status === code) })).filter((g) => g.rows.length);
   return (
     <>
@@ -37,6 +38,11 @@ export default async function ActsPage({ searchParams }: { searchParams: Promise
           </table></div>
         </section>
       )) : <Empty>No instrument recorded in this workspace.</Empty>}
+
+      <h2 id="deadlines">Regulatory deadlines</h2>
+      <p className="small muted">Dated obligations, in date order, as written in the text that sets them. A date from an agreed text is not binding until
+        the text is published in the Official Journal; until then the previous date still applies in law.</p>
+      {deadlines.length ? <DeadlinesTable rows={deadlines as DeadlineRow[]} showInstrument /> : <Empty>No deadline recorded in this workspace.</Empty>}
 
       <h2>Cases to put to the Commission</h2>
       <p className="small muted">Anonymised dossiers. An unfavourable result or the impossibility of obtaining data is recorded as well. Sending anything outside is a separate decision.</p>

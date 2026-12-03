@@ -1,7 +1,7 @@
 /** Commission implementing acts: seeded once, re-run reuses the same records; RLS applies; events stay separate. */
 import { describe, expect, it } from "vitest";
 import { seedCommissionActs } from "../../scripts/seed-commission-acts";
-import { instrumentDetail, listCases, listInstruments } from "../../src/lib/acts";
+import { instrumentDetail, listCases, listDeadlines, listInstruments } from "../../src/lib/acts";
 import { as, owner, U } from "./helpers";
 
 describe("Commission implementing acts", () => {
@@ -20,7 +20,24 @@ describe("Commission implementing acts", () => {
   it("records consultation/adoption/OJ as separate events, with planned and provisional dates labelled", async () => {
     const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-002"));
     expect(a!.events.map((e: { event_kind: string; date_status: string }) => `${e.event_kind}:${e.date_status}`))
-      .toEqual(["parliament_position:actual", "council_adoption:provisional", "oj_publication:planned"]);
+      .toEqual(["agreement:actual", "other:actual", "other:actual", "parliament_position:actual", "council_adoption:provisional", "oj_publication:planned"]);
+  });
+
+  it("records the deadlines of the agreed text, with previous dates only where the text states them", async () => {
+    const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-002"));
+    const d = (art: string) => a!.deadlines.find((x: { article: string }) => x.article === art);
+    const iso = (v: string | Date | null) => (v ? new Date(v).toISOString().slice(0, 10) : null);
+    expect(a!.deadlines).toHaveLength(12);
+    expect([iso(d("Art. 28(1)").deadline_date), iso(d("Art. 28(1)").previous_date), d("Art. 28(1)").obligated_party]).toEqual(["2030-05-31", "2027-01-01", "importers"]);
+    expect([iso(d("Art. 29(1)").deadline_date), iso(d("Art. 29(1)").previous_date)]).toEqual(["2030-08-05", "2028-08-05"]);
+    expect([iso(d("Art. 29(2)").deadline_date), iso(d("Art. 29(2)").previous_date)]).toEqual(["2031-08-05", "2030-08-05"]);
+    for (const art of ["Art. 28(3)", "Art. 28(5)", "Art. 28(6)"]) expect([iso(d(art).deadline_date), d(art).obligated_party]).toEqual(["2027-12-31", "commission"]);
+    expect(iso(d("Art. 12(3)(a)").deadline_date)).toBe("2029-02-05");
+    expect(d("Art. 12(3)(a)").previous_date).toBeNull();
+    expect(a!.deadlines.every((x: { legal_status: string }) => x.legal_status === "agreed_text")).toBe(true);
+    const all = await as(U.researcher, (db) => listDeadlines(db));
+    expect(all.map((x: { deadline_date: string }) => iso(x.deadline_date))).toEqual([...all.map((x: { deadline_date: string }) => iso(x.deadline_date))].sort());
+    expect(await as(U.contributorB, (db) => listDeadlines(db))).toHaveLength(0);
   });
 
   it("links questions and cases, with an explicit evidence state", async () => {
@@ -34,12 +51,12 @@ describe("Commission implementing acts", () => {
 
   it("a second run reuses the same records and changes nothing", async () => {
     const before = await owner((c) => c.query(`select (select count(*) from app.legal_instruments)::int i, (select count(*) from app.instrument_events)::int e,
-      (select count(*) from app.instrument_questions)::int q, (select count(*) from app.commission_cases)::int c, (select count(*) from app.instrument_cases)::int l`));
+      (select count(*) from app.instrument_questions)::int q, (select count(*) from app.commission_cases)::int c, (select count(*) from app.instrument_cases)::int l, (select count(*) from app.instrument_deadlines)::int d`));
     const r = await seedCommissionActs(process.env.DATABASE_OWNER_URL!, true);
     expect(r.unresolved).toEqual([]);
     expect(r.report.every((l) => l.startsWith("kept"))).toBe(true);
     const after = await owner((c) => c.query(`select (select count(*) from app.legal_instruments)::int i, (select count(*) from app.instrument_events)::int e,
-      (select count(*) from app.instrument_questions)::int q, (select count(*) from app.commission_cases)::int c, (select count(*) from app.instrument_cases)::int l`));
+      (select count(*) from app.instrument_questions)::int q, (select count(*) from app.commission_cases)::int c, (select count(*) from app.instrument_cases)::int l, (select count(*) from app.instrument_deadlines)::int d`));
     expect(after.rows[0]).toEqual(before.rows[0]);
   });
 
