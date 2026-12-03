@@ -80,7 +80,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
       </header>
 
       {CHARTS.filter((c) => include.has(c.id)).map((c) => (
-        <section key={c.id} className={`chart-section pagebreak ${c.id === "1" ? "map-section" : ""}`}>
+        <section key={c.id} className={`chart-section ${c.id === "7" && include.has("6") ? "" : "pagebreak"} ${c.id === "1" ? "map-section" : ""}`}>
           <h2>{c.id}. {c.title} — {v.period}</h2>
           <p className="story">{story[c.id]}</p>
           {body[c.id]}

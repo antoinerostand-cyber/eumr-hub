@@ -40,15 +40,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <h1>EUMR implementation — {wsRow?.name ?? "Oil & Gas"}</h1>
           <p className="small muted">Regulation (EU) 2024/1787. Provisional editorial judgements on records you are authorised to read (data as of {fmtDate(t.as_of)}); not compliance findings, not for publication. <Link href="/about">Scope and method</Link></p>
         </div>
-        {mv && <MonthPicker months={m.months} current={mv.period} action="/" />}
+        {mv && <div className="dash-actions no-print"><MonthPicker months={m.months} current={mv.period} action="/" />
+          <Link className="btn" href={`/charts?month=${mv.period}&c=1&c=6&c=7`}>Monthly report (3 charts, PDF)</Link></div>}
       </div>
 
       {mv && st && p ? (
         <>
           <div className="kpis" aria-label="Key figures">
-            <Link className="kpi" href={`/charts?month=${mv.period}&c=1`}><span className="stat">{mv.assessed}/{mv.total}</span><span>questions reviewed in {mv.period}{mv.status === "draft" ? " (draft)" : ""}</span></Link>
-            <Link className="kpi" href={`/planning?month=${mv.period}&show=late`} style={{ borderLeftColor: PLAN_COLOUR.late }}><span className="stat">{p.counts.late}</span><span>late against their regulatory deadline</span></Link>
-            <Link className="kpi" href={`/planning?month=${mv.period}&show=critical`} style={{ borderLeftColor: PLAN_COLOUR.critical }}><span className="stat">{p.counts.critical}</span><span>on the critical path (&lt; 3 months margin)</span></Link>
+            <Link className="kpi" href={`/planning?month=${mv.period}&show=late`} style={{ borderLeftColor: PLAN_COLOUR.late }}><span className="stat">{p.counts.late}</span><span>late: should already have started to meet their regulatory deadline</span></Link>
+            <Link className="kpi" href={`/planning?month=${mv.period}&show=critical`} style={{ borderLeftColor: PLAN_COLOUR.critical }}><span className="stat">{p.counts.critical}</span><span>on the critical path: not late yet, but must start within 3 months</span></Link>
             <Link className="kpi" href={`/charts?month=${mv.period}&c=1`}><span className="stat">{advanced}</span><span>partially resolved or resolved</span></Link>
             <Link className="kpi" href="/review/proposals"><span className="stat">{pending}</span><span>proposals awaiting validation</span></Link>
           </div>

@@ -31,8 +31,9 @@ test("anonymous access is blocked; public pages disabled by default", async ({ p
 test("dashboard: key figures, status map, deadline timeline and late list for the latest closed month", async ({ page }) => {
   await login(page, "researcher@example.org");
   await expect(page.locator("select[name=month]")).toHaveValue("2026-11");
-  await expect(page.locator(".kpis")).toContainText("61/63");
-  await expect(page.locator(".kpis")).toContainText("late against their regulatory deadline");
+  await expect(page.locator(".kpis")).not.toContainText("61/63");
+  await expect(page.locator("a.btn", { hasText: "Monthly report" })).toHaveAttribute("href", "/charts?month=2026-11&c=1&c=6&c=7");
+  await expect(page.locator(".kpis")).toContainText("should already have started");
   await expect(page.locator("h2").nth(0)).toContainText("1 · Status of each question");
   await expect(page.locator(".story").first()).toContainText("61 of 63 questions reviewed (2 not assessed). 0 resolved, 4 partially resolved, 12 under validation, 42 with candidate solutions and 3 open.");
   await expect(page.locator("h2").nth(1)).toContainText("2 · Deadlines and back-planning");
@@ -414,6 +415,11 @@ test("back-planning: critical list with deadlines and margins, export", async ({
   await expect(page.locator("main")).toContainText("6. Regulatory deadlines and back-planning");
   await expect(page.locator("main")).toContainText("7. Late and critical questions");
   await page.locator("section.chart-section").first().screenshot({ path: "docs/screenshots/chart6-deadlines.png" });
+  await page.goto("/charts?month=2026-11&c=1&c=6&c=7");
+  await expect(page.locator(".chart-section h2")).toHaveCount(4); // 3 charts + notes
+  await page.emulateMedia({ media: "print" });
+  await page.pdf({ path: "docs/screenshots/monthly-report-2026-11.pdf", format: "A4", printBackground: true });
+  await page.emulateMedia({ media: "screen" });
   await page.goto("/planning?month=2026-11");
   await page.click("text=no deadline");
   await expect(page.locator("table.planning")).toContainText("11.01");

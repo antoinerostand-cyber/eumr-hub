@@ -234,3 +234,4 @@ table.planning tr td:first-child { border-left: 6px solid transparent; }
 .counts a { text-decoration: none; }
 .dash-more { margin: 10px 0; }
 .dash-more summary { cursor: pointer; font-weight: 600; }
+.dash-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }

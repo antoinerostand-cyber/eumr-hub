@@ -17,8 +17,8 @@ export const CRITICAL_MONTHS = 3;
 
 export type PlanCategory = "late" | "critical" | "on_track" | "resolved" | "no_deadline";
 export const CATEGORIES: [PlanCategory, string, string][] = [
-  ["late", "Late", "the latest start date is already past"],
-  ["critical", "Critical path", `less than ${CRITICAL_MONTHS} months of margin`],
+  ["late", "Late", "work should already have started: the latest start date is past"],
+  ["critical", "Critical path", `not late yet, but work must start within ${CRITICAL_MONTHS} months`],
   ["on_track", "On track", `${CRITICAL_MONTHS} months of margin or more`],
   ["resolved", "Resolved", "nothing left to plan"],
   ["no_deadline", "No deadline", "no regulatory deadline linked"],
