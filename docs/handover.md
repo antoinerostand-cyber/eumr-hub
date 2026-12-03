@@ -19,6 +19,8 @@ Tests: `npm test` → **98 passed**; `npm run test:e2e` → **16 passed**.
 | Consultation, adoption, OJ publication as separate dated events (actual / planned / provisional) | Done — EP position 26 Nov 2026 (actual), Council adoption 11 Dec 2026 (provisional), OJ (planned, date unknown) |
 | Cases to submit with evidence state (evidence available / missing document / arbitration requested) | Done — CASE-001/002/003, status *proposed*, all *missing document*; IA-005 has no case yet |
 | Initial data | `npx tsx scripts/seed-commission-acts.ts --commit` (re-run reuses the same records; reports unresolved question codes) |
+| Regulatory deadlines (migration 018) | 12 dated obligations of the agreed amendment on IA-002, with previous date where the text states it; shown on Commission acts |
+| Back-planning (migration 019) | `npx tsx scripts/seed-question-deadlines.ts --commit` proposes one deadline per question (85 links; 32 questions on obligations the amendment does not date have none). Page `/planning` + Excel export `/export/planning?format=xlsx`. Defaults: margin 6 months, steps 3/6/6/3 months, critical < 3 months. No responsible party (owner decision) |
 | Not done (owner decision: focus on implementing acts) | Interview source, UNEP/OGMP indicators, verifier profiles, M/624, NPL, pathway comparison, MiQ–OGMP question, Network of Competent Authorities, re-rating proposals |
 
 Tests: `npm test` → 8 files, **98 passed**; `npm run test:e2e` → **16 passed**. Screenshots: `docs/screenshots/acts-*.png`.

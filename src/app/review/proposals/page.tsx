@@ -7,7 +7,7 @@ import { observationsFor, defaultMonth, stageTerms } from "@/lib/monthly";
 import { approveProposals, removeProposal } from "@/server/review";
 import { Empty, type SP } from "@/components/ui";
 
-const KIND_LABEL: Record<string, string> = { solution_link: "solution", pilot_link: "pilot", evidence: "evidence" };
+const KIND_LABEL: Record<string, string> = { solution_link: "solution", pilot_link: "pilot", evidence: "evidence", deadline_link: "deadline" };
 const EV_LABEL: Record<string, string> = { demonstrated_result: "demonstrated result", test_in_progress: "test in progress" };
 
 export default async function Proposals({ searchParams }: { searchParams: Promise<SP> }) {
@@ -44,7 +44,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
     <>
       <p className="small"><Link href="/review">Review</Link></p>
       <h1>Proposals to validate — {ws === "coal" ? "Coal" : "Oil & Gas"}</h1>
-      <p className="lede"><strong>{total}</strong> proposal(s) awaiting a decision in this workspace: links between questions and solutions, pilots or evidence,
+      <p className="lede"><strong>{total}</strong> proposal(s) awaiting a decision in this workspace: links between questions and solutions, pilots, evidence or regulatory deadlines,
         and new solution records. <strong>Validate</strong> keeps it and marks it approved; <strong>Remove</strong> deletes the link (or archives the record). Every decision is recorded in the history.</p>
       {sp.saved && <p className="flash ok">{sp.saved} record(s) approved.</p>}
       {sp.removed && <p className="flash ok">Removed.</p>}
@@ -53,7 +53,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
       <form method="get" className="filters">
         <label>Type<select name="type" defaultValue={type}>
           <option value="all">All</option><option value="solution_link">Solution links</option><option value="pilot_link">Pilot links</option>
-          <option value="evidence">Evidence</option><option value="new_solution">New solution records</option></select></label>
+          <option value="evidence">Evidence</option><option value="deadline_link">Deadlines</option><option value="new_solution">New solution records</option></select></label>
         <label><input type="checkbox" name="gaps" value="1" defaultChecked={gapsOnly} /> only questions where the chosen status differs from the records</label>
         <button type="submit" className="secondary">Filter</button>
       </form>
@@ -93,7 +93,7 @@ export default async function Proposals({ searchParams }: { searchParams: Promis
               <li key={i.ids.join()}>
                 <span className="badge">{KIND_LABEL[i.kind]}{i.evidenceKind ? ` · ${EV_LABEL[i.evidenceKind] ?? i.evidenceKind}` : ""}</span>{" "}
                 <Link href={i.href}>{i.code}</Link> {i.kind === "evidence" ? <q>{i.label}</q> : i.label}
-                {i.rationale && <div className="small muted">{i.rationale.replace(/^Proposed link \(2026-12-03\), to validate:\s*/, "")}</div>}
+                {i.rationale && <div className="small muted">{i.rationale.replace(/^Proposed (link|deadline) \(2026-12-03\), to validate:\s*/, "")}</div>}
                 {canDecide && <span className="proposal-actions">
                   <form action={approveProposals}><input type="hidden" name="_return" value={`${here}#q-${g.code}`} /><input type="hidden" name="id" value={i.ids.join(",")} /><button type="submit">Validate</button></form>
                   <form action={removeProposal}><input type="hidden" name="_return" value={`${here}#q-${g.code}`} /><input type="hidden" name="kind" value={i.kind} /><input type="hidden" name="id" value={i.ids[0]} /><button type="submit" className="danger">Remove</button></form>

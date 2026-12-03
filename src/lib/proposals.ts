@@ -5,7 +5,7 @@
 import type { Db } from "./db";
 
 export const PENDING = ["submitted", "triaged", "in_review", "changes_requested"];
-export type ProposalKind = "solution_link" | "pilot_link" | "evidence";
+export type ProposalKind = "solution_link" | "pilot_link" | "evidence" | "deadline_link";
 export type Proposal = {
   kind: ProposalKind; ids: string[]; label: string; code: string; href: string; rationale: string | null; evidenceKind?: string;
   questionId: string; questionCode: string; questionTitle: string; workspace: string; createdBy: string | null;
@@ -24,6 +24,10 @@ export async function listProposals(db: Db, ws: string): Promise<{ items: Propos
     union all
     select 'evidence', array[e.id, l.id], e.claim, e.code, '/evidence/items/' || e.code, e.limitations, e.evidence_kind, q.id, q.code, q.title, q.workspace, r.created_by
       from app.evidence_items e join app.records r on r.id = e.id join app.evidence_links l on l.evidence_id = e.id join app.sub_issues q on q.id = l.sub_issue_id
+     where r.review_status = any($1) and not r.archived and q.workspace = $2
+    union all
+    select 'deadline_link', array[l.id], 'due ' || to_char(d.deadline_date, 'YYYY-MM-DD') || ' — ' || d.obligation, d.article, '/acts#deadlines', l.rationale, null, q.id, q.code, q.title, q.workspace, r.created_by
+      from app.question_deadlines l join app.records r on r.id = l.id join app.instrument_deadlines d on d.id = l.deadline_id join app.sub_issues q on q.id = l.sub_issue_id
      where r.review_status = any($1) and not r.archived and q.workspace = $2
     order by "questionCode", kind, code`, [PENDING, ws])).rows;
   const newSolutions = (await db.query(`

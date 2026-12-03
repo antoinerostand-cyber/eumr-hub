@@ -5,12 +5,14 @@ import { toCsv, toXlsx } from "@/lib/csv";
 import { listActions, listEvidence, listIssues, listOrganisations, listPrecedents, listSolutions, listSources, subIssuesFor } from "@/lib/queries";
 import { label, labels, loadVocab, type VocabMap } from "@/lib/vocab";
 import { monthView, resolveMonth, stageTerms } from "@/lib/monthly";
+import { backPlanning, CATEGORIES, MARGIN_MONTHS, STEP_MONTHS } from "@/lib/planning";
 
 type Out = { headers: string[]; rows: unknown[][] };
 type Builder = (db: Db, f: Record<string, string>, v: VocabMap) => Promise<Out>;
 
 const VIEWS: Record<string, Builder> = {
   month: async () => ({ headers: [], rows: [] }), // handled by the shared monthly calculation below
+  planning: async () => ({ headers: [], rows: [] }), // idem
   issues: async (db, f) => {
     const rows = await listIssues(db, f);
     return {
@@ -92,6 +94,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ view
           `Period ${mv.period}${mv.status === "draft" ? " (DRAFT)" : ""}; compared with ${mv.prevPeriod}${mv.prevStatus ? "" : " (no review on record)"}. Coverage: ${mv.assessed}/${mv.total} questions reviewed.`,
           `Status: ${t.stages.map((s) => `${s.label} ${mv.stageCounts[s.code] ?? 0}`).join(" · ")}`,
           `Movement: ${Object.entries(mv.comparisons).map(([k, n]) => `${k} ${n}`).join(" · ")}`,
+        ],
+      };
+    }
+    if (view === "planning") {
+      const m = await resolveMonth(db, f.month, user.roles);
+      if (!m.period) return { headers: ["No review month available"], rows: [], preamble: [] as string[] };
+      const p = await backPlanning(db, m.period);
+      const t = await stageTerms(db);
+      const sl = (c: string) => t.stages.find((x) => x.code === c)?.label ?? c;
+      const cl = (c: string) => CATEGORIES.find(([k]) => k === c)?.[1] ?? c;
+      await db.query("select app.log_event('export', 'planning', null, jsonb_build_object('period', $1::text, 'rows', $2::int))", [p.period, p.rows.length]);
+      return {
+        headers: ["Period", "Question ID", "Issue ID", "Question", "Status", "Deadline", "Article", "Obligation", "Deadline link", "Resolve by", "Time needed (months)", "Start at the latest", "Margin (months)", "Category"],
+        rows: p.rows.map((r) => [p.period, r.code, r.parent, r.title, sl(r.status), r.deadline?.date ?? "", r.deadline?.article ?? "", r.deadline?.obligation ?? "",
+          r.deadline ? (r.deadline.proposed ? "proposed" : "validated") : "", r.needBy ?? "", r.category === "resolved" ? "" : r.remaining, r.latestStart ?? "",
+          r.margin ?? "", cl(r.category)]),
+        preamble: [
+          `Back-planning ${p.period}${p.status === "draft" ? " (DRAFT)" : ""}; reference date ${p.ref}. ${CATEGORIES.map(([c, l]) => `${l} ${p.counts[c]}`).join(" · ")}`,
+          `Resolve by = earliest linked deadline − ${MARGIN_MONTHS} months. Default step durations (months): ${Object.entries(STEP_MONTHS).map(([s, n]) => `${sl(s)} ${n}`).join(", ")}. Agreed-text dates are not binding until published in the OJ.`,
         ],
       };
     }

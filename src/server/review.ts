@@ -46,6 +46,7 @@ export async function approveProposals(form: FormData) {
 
 async function removeOne(db: Db, kind: string, id: string): Promise<number> {
   if (kind === "solution_link") return (await db.query("delete from app.solution_issue_links where id = $1", [id])).rowCount ?? 0;
+  if (kind === "deadline_link") return (await db.query("delete from app.question_deadlines where id = $1", [id])).rowCount ?? 0;
   if (kind === "pilot_link") return (await db.query("delete from app.pilot_questions where id = $1", [id])).rowCount ?? 0;
   if (kind === "evidence") {
     await db.query("delete from app.evidence_links where evidence_id = $1", [id]);

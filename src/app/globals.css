@@ -204,3 +204,14 @@ table.coverage .gap { color: #b0b0b0; }
 .proposal-actions form, .actions-cell form { display: inline; }
 .actions-cell { white-space: nowrap; }
 table.deadlines tr.past td { opacity: .6; }
+/* back-planning */
+.plan-cards .card { text-decoration: none; color: inherit; border-left: 6px solid var(--border, #ccc); }
+.plan-cards .card.selected { outline: 2px solid currentColor; }
+.plan-cards .plan-late, table.planning tr.plan-late td:first-child { border-left-color: #C62828; }
+.plan-cards .plan-critical, table.planning tr.plan-critical td:first-child { border-left-color: #EF6C00; }
+.plan-cards .plan-ok, table.planning tr.plan-ok td:first-child { border-left-color: #2E7D32; }
+.plan-cards .plan-done, table.planning tr.plan-done td:first-child { border-left-color: #1565C0; }
+.plan-cards .plan-none, table.planning tr.plan-none td:first-child { border-left-color: #9E9E9E; }
+table.planning tr td:first-child { border-left: 6px solid transparent; }
+.warn-text { color: #8a4b00; }
+@media print { .plan-cards .card, table.planning tr td:first-child { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

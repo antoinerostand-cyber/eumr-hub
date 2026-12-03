@@ -68,6 +68,8 @@ export async function prepareTestDb() {
   await seedCommissionActs(env.owner, true);
   const { seedQuestionLinks } = await import("../../scripts/seed-question-links");
   await seedQuestionLinks(env.owner, true);
+  const { seedQuestionDeadlines } = await import("../../scripts/seed-question-deadlines");
+  await seedQuestionDeadlines(env.owner, true);
   const { appPool } = await import("../../src/lib/db");
   await appPool().end();
   (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;

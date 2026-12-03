@@ -99,6 +99,15 @@ events, linked questions and the cases to put to the Commission. Initial records
 npx tsx scripts/seed-commission-acts.ts --commit
 ```
 
+The same script records the **regulatory deadlines** of the agreed amendment (Council doc. ST 16229/26). Menu **Back-planning**:
+for each question, the deadline it must meet, the date by which it must be resolved (deadline − 6 months), the time still
+needed from its status of the month (default durations per step) and the margin left; late and critical-path questions
+first, Excel export. Proposed question → deadline links (validated on the proposals screen):
+
+```bash
+npx tsx scripts/seed-question-deadlines.ts --commit
+```
+
 ## The platform is the reference (Excel is an export)
 
 Edit content in the application. To get a workbook: **Reports → Download the register (.xlsx)** (same sheets and

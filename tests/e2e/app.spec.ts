@@ -389,3 +389,21 @@ test("proposals screen: grouped by question, validate and remove", async ({ page
   await expect(page.locator(".flash.err")).toContainText("only reviewers and coordinators can decide");
   await expect(page.locator("button:has-text('Validate')")).toHaveCount(0);
 });
+
+test("back-planning: critical list with deadlines and margins, export", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.click("nav >> text=Back-planning");
+  await page.goto("/planning?month=2026-11");
+  await expect(page.locator("h1")).toContainText("Back-planning");
+  const row = page.locator("table.planning tr", { hasText: "07.02" });
+  await expect(row).toContainText("2027-12-31");
+  await expect(row).toContainText("Art. 28(5)");
+  await expect(row).toContainText("2027-06-30");
+  await expect(row).toContainText("-11 months");
+  await expect(row).toContainText("proposed");
+  await page.screenshot({ path: "docs/screenshots/planning.png", fullPage: true });
+  await page.click("text=no deadline");
+  await expect(page.locator("table.planning")).toContainText("11.01");
+  const res = await page.request.get("/export/planning?month=2026-11&format=xlsx");
+  expect(res.status()).toBe(200);
+});
