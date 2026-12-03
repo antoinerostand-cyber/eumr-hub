@@ -5,6 +5,8 @@ import { actorRows } from "@/lib/actors";
 import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
 import { FamilyStages, ImplementationMap, MonthTable, MovementChart, RoleMatrixV04, StageByCommunity } from "@/components/monthCharts";
 import { MonthPicker } from "@/components/MonthPicker";
+import { DeadlineTimeline, LateList } from "@/components/planningCharts";
+import { backPlanning, planningStory } from "@/lib/planning";
 import { PrintButton } from "@/components/PrintButton";
 import { qs, type SP } from "@/components/ui";
 
@@ -14,6 +16,8 @@ const CHARTS = [
   { id: "3", title: "Actor families and proposed roles (issue level)" },
   { id: "4", title: "Status of the questions each actor family is involved in" },
   { id: "5", title: "Movement since the previous month" },
+  { id: "6", title: "Regulatory deadlines and back-planning" },
+  { id: "7", title: "Late and critical questions" },
 ] as const;
 
 export default async function ChartsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -26,8 +30,8 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const wsName = ws === "coal" ? "Coal" : "Oil & Gas";
   const data = await withUser(user.id, async (db) => {
     const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
-    if (!m.period) return { m, v: null, t: await stageTerms(db), rows: [], issueCount: 0 };
-    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), issueCount: Number((await db.query("select count(*) from app.issues where workspace = app.current_ws() and active")).rows[0].count) };
+    if (!m.period) return { m, v: null, t: await stageTerms(db), rows: [], issueCount: 0, p: null };
+    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), p: await backPlanning(db, m.period), issueCount: Number((await db.query("select count(*) from app.issues where workspace = app.current_ws() and active")).rows[0].count) };
   });
   const { m, v, t } = data;
   if (!v) return <><h1>Charts — {wsName}</h1><p className="unknown">No review month is available to you yet.</p></>;
@@ -39,8 +43,12 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
     "3": <RoleMatrixV04 rows={data.rows} issueCount={data.issueCount} />,
     "4": <FamilyStages v={v} t={t} rows={data.rows} />,
     "5": <MovementChart v={v} t={t} />,
+    "6": data.p ? <DeadlineTimeline p={data.p} t={t} /> : null,
+    "7": data.p ? <><LateList p={data.p} t={t} /><p className="small no-print"><Link href={`/planning?month=${v.period}`}>Back-planning table and Excel export →</Link></p></> : null,
   };
-  const story: Record<string, string> = { "1": st.map, "2": st.community, "3": "Issue-level map of who is proposed for each role. It is a static baseline, not a monthly measure.", "4": st.fieldwork, "5": st.gaps };
+  const ps = data.p ? planningStory(data.p) : "";
+  const story: Record<string, string> = { "1": st.map, "2": st.community, "3": "Issue-level map of who is proposed for each role. It is a static baseline, not a monthly measure.", "4": st.fieldwork, "5": st.gaps,
+    "6": ps, "7": data.p ? `One bar per late or critical question, margin in months (latest start date compared with the end of ${v.period}).` : "" };
   return (
     <div className="chart-pack">
       <div className="no-print">
@@ -68,7 +76,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
         <p className="small">Period {v.period}{v.status === "draft" ? " (DRAFT — not closed)" : ""} · compared with {v.prevPeriod}{v.prevStatus ? "" : " (no review on record)"} · coverage {v.assessed}/{v.total} active questions · generated for {user.displayName}</p>
         <div className="confidential">CONFIDENTIAL – for discussion. Statuses describe how far each question has been addressed, and where; they are not a compliance determination or proof of emission reductions.</div>
         <h3>What the data says</h3>
-        <ol className="key-messages">{CHARTS.filter((c) => include.has(c.id) && c.id !== "3").map((c) => <li key={c.id}><strong>{c.title}.</strong> {story[c.id]}</li>)}</ol>
+        <ol className="key-messages">{CHARTS.filter((c) => include.has(c.id) && c.id !== "3" && c.id !== "7").map((c) => <li key={c.id}><strong>{c.title}.</strong> {story[c.id]}</li>)}</ol>
       </header>
 
       {CHARTS.filter((c) => include.has(c.id)).map((c) => (
@@ -84,6 +92,7 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
           <li>Colour = status of the question for the month, on one scale: Open · Candidate solutions · Under validation · Partially resolved · Resolved (Resolved requires regulatory acceptance where it is needed); grey = not reviewed this month.</li>
           <li>Movement compares each question with the immediately preceding calendar month (progressed / stable / regressed); nothing is carried forward into an unreviewed month.</li>
           <li>Counts are distinct active questions visible to the author of this pack. Questions in fieldwork are not pilots: several can belong to one pilot.</li>
+          <li>Back-planning (charts 6–7): resolve by = earliest linked regulatory deadline − 6 months; time needed = default step durations from the status of the month (3/6/6/3 months); deadlines from the agreed amendment are not binding until published in the Official Journal. No responsible party is assigned.</li>
           <li>Actor families are a provisional grouping of the role map ({ws === "coal" ? "coal register, 30 Nov" : "27 Nov baseline"}).</li>
         </ul>
         <p className="no-print"><Link href="/monthly">Monthly review →</Link></p>

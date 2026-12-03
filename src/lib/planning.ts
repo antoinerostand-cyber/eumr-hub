@@ -51,15 +51,15 @@ export const periodEnd = (period: string) => iso(new Date(Date.UTC(Number(period
 
 export type PlanRow = {
   id: string; code: string; title: string; parent: string; status: string;
-  deadline: { date: string; article: string; obligation: string; proposed: boolean; others: number } | null;
+  deadline: { date: string; article: string; obligation: string; short: string; proposed: boolean; others: number } | null;
   needBy: string | null; remaining: number; latestStart: string | null; margin: number | null; category: PlanCategory;
 };
 
 export async function backPlanning(db: Db, period: string) {
   const v = await monthView(db, period);
   const ref = periodEnd(period);
-  const links = (await db.query<{ sub_issue_id: string; date: string; article: string; obligation: string; review_status: string }>(
-    `select l.sub_issue_id, to_char(d.deadline_date, 'YYYY-MM-DD') as date, d.article, d.obligation, r.review_status
+  const links = (await db.query<{ sub_issue_id: string; date: string; article: string; obligation: string; short: string; review_status: string }>(
+    `select l.sub_issue_id, to_char(d.deadline_date, 'YYYY-MM-DD') as date, d.article, d.obligation, coalesce(d.short_title, d.article) as short, r.review_status
        from app.question_deadlines l join app.records r on r.id = l.id join app.instrument_deadlines d on d.id = l.deadline_id
       where not r.archived and l.sub_issue_id = any($1::uuid[]) order by d.deadline_date, d.article`, [v.rows.map((r) => r.id)])).rows;
   const byQ = new Map<string, typeof links>();
@@ -76,11 +76,48 @@ export async function backPlanning(db: Db, period: string) {
     const category: PlanCategory = r.stage === "resolved" ? "resolved" : margin < 0 ? "late" : margin < CRITICAL_MONTHS ? "critical" : "on_track";
     return {
       ...base, needBy, latestStart, margin, category,
-      deadline: { date: first.date, article: first.article, obligation: first.obligation, proposed: PENDING.includes(first.review_status), others: ls.length - 1 },
+      deadline: { date: first.date, article: first.article, obligation: first.obligation, short: first.short, proposed: PENDING.includes(first.review_status), others: ls.length - 1 },
     };
   });
   const order: Record<PlanCategory, number> = { late: 0, critical: 1, on_track: 2, resolved: 3, no_deadline: 4 };
   rows.sort((a, b) => order[a.category] - order[b.category] || (a.margin ?? 0) - (b.margin ?? 0) || a.code.localeCompare(b.code));
   const counts = Object.fromEntries(CATEGORIES.map(([c]) => [c, rows.filter((r) => r.category === c).length])) as Record<PlanCategory, number>;
   return { period, status: v.status, ref, rows, counts, proposedLinks: links.filter((l) => PENDING.includes(l.review_status)).length };
+}
+
+export type BackPlanning = Awaited<ReturnType<typeof backPlanning>>;
+
+/** Deadline rows of the timeline: questions grouped by deadline date, then by status (same status = same bar). */
+export function timelineGroups(p: BackPlanning) {
+  const byDate = new Map<string, { date: string; needBy: string; titles: Set<string>; articles: Set<string>; bars: Map<string, { status: string; statuses: Set<string>; start: string; margin: number; category: PlanCategory; codes: string[] }> }>();
+  for (const r of p.rows) {
+    if (!r.deadline || r.category === "resolved") continue;
+    const g = byDate.get(r.deadline.date) ?? { date: r.deadline.date, needBy: r.needBy!, titles: new Set(), articles: new Set(), bars: new Map() };
+    byDate.set(r.deadline.date, g);
+    g.titles.add(r.deadline.short);
+    g.articles.add(r.deadline.article);
+    const key = r.status === "X" ? "open" : r.status;
+    const b = g.bars.get(key) ?? { status: key, statuses: new Set<string>(), start: r.latestStart!, margin: r.margin!, category: r.category, codes: [] };
+    g.bars.set(key, b);
+    b.statuses.add(r.status);
+    b.codes.push(r.code);
+  }
+  return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)).map((g) => ({
+    date: g.date, needBy: g.needBy, title: [...g.titles].join("; "), articles: [...g.articles].sort().join(", ").replaceAll(", Art.", ","),
+    bars: [...g.bars.values()].sort((a, b) => a.start.localeCompare(b.start)).map((b) => ({ ...b, statuses: [...b.statuses] })),
+  }));
+}
+
+/** One-sentence reading of the back-planning, from the same calculation. */
+export function planningStory(p: BackPlanning) {
+  const groups = timelineGroups(p);
+  const late = p.rows.filter((r) => r.category === "late" || r.category === "critical");
+  if (!groups.length) return "No question is linked to a regulatory deadline yet.";
+  const drivers = groups.filter((g) => g.bars.some((b) => b.category === "late" || b.category === "critical"));
+  const others = p.rows.filter((r) => r.category === "on_track").map((r) => r.margin!);
+  const head = late.length
+    ? `${p.counts.late} question(s) late and ${p.counts.critical} on the critical path in ${p.period}; they depend on ${drivers.map((g) => `${g.title} (due ${g.date})`).join(" and ")}.`
+    : `No question is late or on the critical path in ${p.period}.`;
+  const tail = others.length ? ` The other ${others.length} questions with a deadline have at least ${Math.min(...others)} months of margin.` : "";
+  return head + tail + ` ${p.counts.no_deadline} question(s) have no deadline in the amendment.`;
 }

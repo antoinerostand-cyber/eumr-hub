@@ -1,94 +1,115 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requestWorkspace, withUser } from "@/lib/db";
-import { dashboard, listCommunities } from "@/lib/queries";
+import { dashboard } from "@/lib/queries";
 import { loadVocab } from "@/lib/vocab";
 import { Empty, fmtDate, VBadge } from "@/components/ui";
 import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
-import { StageByCommunity } from "@/components/monthCharts";
+import { backPlanning, planningStory } from "@/lib/planning";
+import { listProposals } from "@/lib/proposals";
+import { ImplementationMap } from "@/components/monthCharts";
+import { DeadlineTimeline, LateList, PLAN_COLOUR } from "@/components/planningCharts";
 import { MonthPicker } from "@/components/MonthPicker";
 
+/**
+ * Landing page: where the questions stand (status), when they must be resolved (deadlines) and which are late.
+ * Everything below the three charts is secondary. Same calculations as the Charts pack and the Back-planning page.
+ */
 export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const user = await requireUser();
   const sp = await searchParams;
   const ws = await requestWorkspace();
-  const { d, v, m, mv, terms, wsRow } = await withUser(user.id, async (db) => {
+  const { d, v, m, mv, p, terms, wsRow, pending } = await withUser(user.id, async (db) => {
     const m = await resolveMonth(db, sp.month, user.roles);
     const wsRow = (await db.query<{ name: string; briefing: { topic: string; text: string }[] | null }>("select name, briefing from app.workspaces where key = app.current_ws()")).rows[0];
-    return { d: await dashboard(db), v: await loadVocab(db), communities: await listCommunities(db), m, mv: m.period ? await monthView(db, m.period) : null, terms: await stageTerms(db), wsRow };
+    const pr = await listProposals(db, ws);
+    return {
+      d: await dashboard(db), v: await loadVocab(db), m, terms: await stageTerms(db), wsRow,
+      mv: m.period ? await monthView(db, m.period) : null, p: m.period ? await backPlanning(db, m.period) : null,
+      pending: pr.items.length + pr.newSolutions.length,
+    };
   });
-  const isCoal = ws === "coal";
   const st = mv ? monthStory(mv, (c) => terms.stages.find((x) => x.code === c)?.label ?? c) : null;
   const t = d.totals;
+  const advanced = mv ? (mv.stageCounts.partially_resolved ?? 0) + (mv.stageCounts.resolved ?? 0) : 0;
   return (
     <>
       {sp.denied && <p className="flash err">You do not have the role required for that page.</p>}
-      <h1>EUMR implementation — {wsRow?.name ?? "Oil & Gas"}</h1>
-      <p className="lede">
-        The EU Methane Regulation (Regulation (EU) 2024/1787) requires operators, importers, verifiers and authorities to turn methane
-        obligations into practice. This workspace connects existing research, regulation, industrial experience and pilots issue by issue,
-        to show what is known, what remains unproven and where evidence is still needed. <strong>Public conclusions are separate from protected evidence:</strong>{" "}
-        nothing here is published, and every record is private by default. <Link href="/about">Scope, method and status semantics</Link>.
-      </p>
-      <p className="notice">
-        Figures are calculated live from records <em>you</em> are authorised to read (data as of {fmtDate(t.as_of)}). All statuses are provisional editorial
-        judgements, not compliance findings. An empty cell means no linked accessible record — not that no solution exists.
-      </p>
-
-      <div className="grid4" aria-label="Record counts">
-        {[
-          ["Implementation issues", t.issues, "/issues"], ["Active questions", t.sub_issues, "/issues?expand=1"],
-          ["Stakeholder role mappings (suggested, not confirmed)", t.roles, "/organisations/roles"], ["Solutions & research leads", t.solutions, "/solutions"],
-          ["Pilots (distinct pilot records)", t.pilots, "/pilots"], ["Sources", t.sources, "/evidence"], ["Evidence items", t.evidence, "/evidence?tab=items"],
-          ["Documented regulatory decisions", t.decisions, "/pilots"],
-        ].map(([l, n, href]) => (
-          <div className="card" key={String(l)}><Link className="stat" href={String(href)}>{String(n)}</Link><span className="small muted">{l}</span></div>
-        ))}
+      <div className="dash-head">
+        <div>
+          <h1>EUMR implementation — {wsRow?.name ?? "Oil & Gas"}</h1>
+          <p className="small muted">Regulation (EU) 2024/1787. Provisional editorial judgements on records you are authorised to read (data as of {fmtDate(t.as_of)}); not compliance findings, not for publication. <Link href="/about">Scope and method</Link></p>
+        </div>
+        {mv && <MonthPicker months={m.months} current={mv.period} action="/" />}
       </div>
 
-      {mv && st ? (
-        <section>
-          <h2>Status of the questions — {mv.period}{mv.status === "draft" ? " (draft)" : ""}</h2>
-          <MonthPicker months={m.months} current={mv.period} action="/" />
-          <p className="story">{st.map}</p>
-          <StageByCommunity v={mv} t={terms} />
-          <div className="grid2">
-            <div className="card">{st.gaps} <Link href={`/charts?month=${mv.period}&c=5`}>Details</Link></div>
-            <div className="card">{st.fieldwork}</div>
+      {mv && st && p ? (
+        <>
+          <div className="kpis" aria-label="Key figures">
+            <Link className="kpi" href={`/charts?month=${mv.period}&c=1`}><span className="stat">{mv.assessed}/{mv.total}</span><span>questions reviewed in {mv.period}{mv.status === "draft" ? " (draft)" : ""}</span></Link>
+            <Link className="kpi" href={`/planning?month=${mv.period}&show=late`} style={{ borderLeftColor: PLAN_COLOUR.late }}><span className="stat">{p.counts.late}</span><span>late against their regulatory deadline</span></Link>
+            <Link className="kpi" href={`/planning?month=${mv.period}&show=critical`} style={{ borderLeftColor: PLAN_COLOUR.critical }}><span className="stat">{p.counts.critical}</span><span>on the critical path (&lt; 3 months margin)</span></Link>
+            <Link className="kpi" href={`/charts?month=${mv.period}&c=1`}><span className="stat">{advanced}</span><span>partially resolved or resolved</span></Link>
+            <Link className="kpi" href="/review/proposals"><span className="stat">{pending}</span><span>proposals awaiting validation</span></Link>
           </div>
-          <p className="small"><Link href={`/charts?month=${mv.period}`}>All five charts and PDF →</Link> · <Link href="/monthly">Monthly review →</Link></p>
-        </section>
+
+          <section className="dash-section">
+            <div className="dash-title"><h2>1 · Status of each question</h2><Link className="small" href={`/charts?month=${mv.period}`}>All charts and PDF →</Link></div>
+            <p className="story">{st.map}</p>
+            <ImplementationMap v={mv} t={terms} />
+          </section>
+
+          <section className="dash-section">
+            <div className="dash-title"><h2>2 · Deadlines and back-planning</h2><Link className="small" href={`/planning?month=${mv.period}`}>Back-planning table →</Link></div>
+            <p className="story">{planningStory(p)}</p>
+            <DeadlineTimeline p={p} t={terms} />
+          </section>
+
+          <section className="dash-section">
+            <div className="dash-title"><h2>3 · Late and critical questions</h2><Link className="small" href={`/planning?month=${mv.period}&show=late`}>Details and Excel export →</Link></div>
+            <LateList p={p} t={terms} />
+          </section>
+        </>
       ) : <p className="unknown">No review month is available to you yet.</p>}
 
-      {isCoal && wsRow?.briefing?.length ? (
-        <section>
-          <h2>Synthèse (coal register, 30 Nov 2026)</h2>
+      {ws === "coal" && wsRow?.briefing?.length ? (
+        <details className="dash-more">
+          <summary>Synthèse (coal register, 30 Nov 2026)</summary>
           <dl className="kv">{wsRow.briefing.map((b) => [<dt key={b.topic + "t"}>{b.topic}</dt>, <dd key={b.topic + "d"}>{b.text}</dd>])}</dl>
-        </section>
+        </details>
       ) : null}
 
-
-      <div className="grid2">
-
-        <section>
-          <h2>Pilots and regulatory acceptance</h2>
-          {d.pilots.length ? (
-            <ul>{d.pilots.map((p) => <li key={p.code}><Link href={`/pilots/${p.code}`}>{p.code} {p.title}</Link> — <VBadge v={v} vocab="maturity" code={p.maturity} /> <VBadge v={v} vocab="regulatory_status" code={p.regulatory_status} /> <span className="small muted">results: {p.results_status.replaceAll("_", " ")}</span></li>)}</ul>
-          ) : <Empty>No accessible pilots.</Empty>}
-          <p className="small muted">{t.decisions} written regulatory decision(s) recorded. “Validation sought” is not acceptance.</p>
-          <h2>Upcoming investigation actions</h2>
-          {d.actions.length ? (
-            <ul>{d.actions.map((a) => <li key={a.code}><span className="code">{a.code}</span> {a.issue_code && <Link href={`/issues/${a.issue_code}`}>#{a.issue_code}</Link>} {a.question} <span className="small muted">({a.priority}{a.due_date ? `, due ${fmtDate(a.due_date)}` : ""})</span></li>)}</ul>
-          ) : <Empty>No open actions recorded yet. Each issue lists its next validation test; <Link href="/actions">create actions</Link> to assign them.</Empty>}
-          <h2>Recent authorised changes</h2>
-          {d.recent.length ? <ul className="small">{d.recent.map((r, i) => <li key={i}>{fmtDate(r.at)} · {r.display_name} · {r.table_name} {r.label}</li>)}</ul> : <Empty>No edits since import.</Empty>}
-        </section>
-      </div>
-
-      <h2>How to read the status of a question</h2>
-      <dl className="kv">
-        {terms.stages.map((s) => [<dt key={s.code + "t"}><span className="badge stage" style={{ background: s.fill, color: s.text }}>{s.label}</span></dt>, <dd key={s.code + "d"}>{s.definition}</dd>])}
-      </dl>
+      <section className="dash-section dash-secondary">
+        <h2>In the workspace</h2>
+        <p className="counts small">
+          {[["issues", t.issues, "/issues"], ["questions", t.sub_issues, "/issues?expand=1"], ["solutions", t.solutions, "/solutions"], ["pilots", t.pilots, "/pilots"],
+            ["sources", t.sources, "/evidence"], ["evidence items", t.evidence, "/evidence?tab=items"], ["role mappings (suggested)", t.roles, "/organisations/roles"],
+            ["written regulatory decisions", t.decisions, "/pilots"]].map(([l, n, href]) => <Link key={String(l)} href={String(href)}><strong>{String(n)}</strong> {l}</Link>)}
+        </p>
+        <div className="grid2">
+          <div>
+            <h3>Pilots and regulatory acceptance</h3>
+            {d.pilots.length ? (
+              <ul className="small">{d.pilots.map((pl) => <li key={pl.code}><Link href={`/pilots/${pl.code}`}>{pl.code} {pl.title}</Link> — <VBadge v={v} vocab="maturity" code={pl.maturity} /> <VBadge v={v} vocab="regulatory_status" code={pl.regulatory_status} /></li>)}</ul>
+            ) : <Empty>No accessible pilots.</Empty>}
+            <h3>Open investigation actions</h3>
+            {d.actions.length ? (
+              <ul className="small">{d.actions.map((a) => <li key={a.code}><span className="code">{a.code}</span> {a.issue_code && <Link href={`/issues/${a.issue_code}`}>#{a.issue_code}</Link>} {a.question} <span className="muted">({a.priority}{a.due_date ? `, due ${fmtDate(a.due_date)}` : ""})</span></li>)}</ul>
+            ) : <Empty>No open actions. <Link href="/actions">Create one</Link>.</Empty>}
+          </div>
+          <div>
+            <h3>Recent changes</h3>
+            {d.recent.length ? <ul className="small">{d.recent.map((r, i) => <li key={i}>{fmtDate(r.at)} · {r.display_name} · {r.table_name} {r.label}</li>)}</ul> : <Empty>No edits since import.</Empty>}
+            <p className="small"><Link href="/changes">All changes →</Link></p>
+          </div>
+        </div>
+        <details className="dash-more">
+          <summary>How to read the status of a question</summary>
+          <dl className="kv">
+            {terms.stages.map((s) => [<dt key={s.code + "t"}><span className="badge stage" style={{ background: s.fill, color: s.text }}>{s.label}</span></dt>, <dd key={s.code + "d"}>{s.definition}</dd>])}
+          </dl>
+        </details>
+      </section>
     </>
   );
 }

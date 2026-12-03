@@ -2,9 +2,10 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { requestWorkspace, withUser } from "@/lib/db";
 import { resolveMonth, stageTerms } from "@/lib/monthly";
-import { backPlanning, CATEGORIES, CRITICAL_MONTHS, MARGIN_MONTHS, STEP_MONTHS, type PlanCategory } from "@/lib/planning";
+import { backPlanning, planningStory, CATEGORIES, CRITICAL_MONTHS, MARGIN_MONTHS, STEP_MONTHS, type PlanCategory } from "@/lib/planning";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Empty, type SP } from "@/components/ui";
+import { DeadlineTimeline } from "@/components/planningCharts";
 
 const CAT_CLASS: Record<PlanCategory, string> = { late: "plan-late", critical: "plan-critical", on_track: "plan-ok", resolved: "plan-done", no_deadline: "plan-none" };
 
@@ -44,6 +45,10 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
       </p>
       {p.proposedLinks > 0 && <p className="small warn-text">{p.proposedLinks} question–deadline link(s) are still proposals, marked “proposed” below.
         Validate or remove them on the <Link href="/review/proposals?type=deadline_link">proposals screen</Link>.</p>}
+
+      <h2>Deadlines and back-planning — {p.period}</h2>
+      <p className="story">{planningStory(p)}</p>
+      <DeadlineTimeline p={p} t={t} />
 
       <h2>{show ? CATEGORIES.find(([c]) => c === show)![1] : "Critical list"} — {p.period} <span className="small muted">({rows.length} questions, reference date {p.ref})</span></h2>
       {rows.length ? (

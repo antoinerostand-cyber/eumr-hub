@@ -28,15 +28,22 @@ test("anonymous access is blocked; public pages disabled by default", async ({ p
   await expect(page.locator(".flash.err")).toContainText("Sign-in failed");
 });
 
-test("dashboard defaults to the latest closed month, one status per question, no issue-level grade", async ({ page }) => {
+test("dashboard: key figures, status map, deadline timeline and late list for the latest closed month", async ({ page }) => {
   await login(page, "researcher@example.org");
-  await expect(page.locator("h2").first()).toContainText("Status of the questions — 2026-11");
+  await expect(page.locator("select[name=month]")).toHaveValue("2026-11");
+  await expect(page.locator(".kpis")).toContainText("61/63");
+  await expect(page.locator(".kpis")).toContainText("late against their regulatory deadline");
+  await expect(page.locator("h2").nth(0)).toContainText("1 · Status of each question");
   await expect(page.locator(".story").first()).toContainText("61 of 63 questions reviewed (2 not assessed). 0 resolved, 4 partially resolved, 12 under validation, 42 with candidate solutions and 3 open.");
+  await expect(page.locator("h2").nth(1)).toContainText("2 · Deadlines and back-planning");
+  await expect(page.locator("figure[aria-label='Deadline timeline']")).toContainText("Commission implementing acts");
+  await expect(page.locator("h2").nth(2)).toContainText("3 · Late and critical questions");
+  await expect(page.locator("figure[aria-label='Late and critical questions']")).toContainText("07.02");
   await expect(page.locator("main")).not.toContainText("27 Nov baseline");
-  await expect(page.locator("main")).toContainText("How to read the status of a question");
-  await expect(page.locator(".grid4")).toContainText("21");
-  await expect(page.locator(".grid4")).toContainText("63");
-  await expect(page.locator(".grid4")).toContainText("105"); // 110 role mappings minus the 5 of #21, now in coal
+  await expect(page.locator(".counts")).toContainText("21 issues");
+  await expect(page.locator(".counts")).toContainText("105 role mappings"); // 110 minus the 5 of #21, now in coal
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "docs/screenshots/dashboard-v2.png", fullPage: true });
   await page.goto("/communities");
   await page.getByRole("link", { name: "Commercial & Supply Chain", exact: true }).click();
   await expect(page.locator("h1")).toHaveText("Commercial & Supply Chain");
@@ -139,7 +146,8 @@ test("reports and exports use authorised values, IDs and filters", async ({ page
 
 test("unrelated contributor sees nothing: no records, titles, counts or direct-URL access", async ({ page }) => {
   await login(page, "contributor.b@example.org");
-  await expect(page.locator(".grid4")).not.toContainText("22");
+  await expect(page.locator(".counts")).toContainText("0 issues");
+  await expect(page.locator(".counts")).toContainText("0 questions");
   await page.goto("/issues");
   await expect(page.locator("tbody tr")).toHaveCount(0);
   for (const u of ["/issues/03", "/evidence/items/EV-0001", "/solutions/SOL-001", "/reports/issue/03"]) {
@@ -204,13 +212,13 @@ test("accessibility and mobile sanity", async ({ browser }) => {
   await ctx.close();
 });
 
-test("v04 charts: November baseline, five charts, export agrees with the screen", async ({ page }) => {
+test("v04 charts: November baseline, seven charts, export agrees with the screen", async ({ page }) => {
   await login(page, "coordinator@example.org");
   await page.goto("/charts");
-  await expect(page.locator(".chart-section h2")).toHaveCount(6); // 5 charts + notes
+  await expect(page.locator(".chart-section h2")).toHaveCount(8); // 7 charts + notes
   await expect(page.locator(".chart-section h2").first()).toContainText("Status of each question — 2026-11");
   // chart 1 cell for 07.02: one status and its setting; keyboard-focusable link to the detail
-  const cell = page.locator("svg a[href='/questions/07.02?month=2026-11']");
+  const cell = page.locator("section.map-section svg a[href='/questions/07.02?month=2026-11']");
   await expect(cell).toContainText("Open · Accreditation");
   await expect(cell).not.toContainText("OPEN CONDITION");
   await cell.focus();
@@ -277,7 +285,7 @@ test("monthly revisit: open, review against last month's milestone, close with v
   await page.goto("/charts?month=2026-12");
   await expect(page.locator(".story").first()).toContainText("2 of 63 questions reviewed (61 not assessed)");
   await expect(page.locator(".story").first()).toContainText("1 progressed, 1 stable, 0 regressed");
-  await expect(page.locator("svg a[href='/questions/02.02?month=2026-12']")).toContainText("Not assessed");
+  await expect(page.locator("section.map-section svg a[href='/questions/02.02?month=2026-12']")).toContainText("Not assessed");
   await page.goto("/charts?month=2026-11");
   await expect(page.locator(".story").first()).toContainText("61 of 63 questions reviewed");
 });
@@ -402,6 +410,11 @@ test("back-planning: critical list with deadlines and margins, export", async ({
   await expect(row).toContainText("-11 months");
   await expect(row).toContainText("proposed");
   await page.screenshot({ path: "docs/screenshots/planning.png", fullPage: true });
+  await page.goto("/charts?month=2026-11&c=6&c=7");
+  await expect(page.locator("main")).toContainText("6. Regulatory deadlines and back-planning");
+  await expect(page.locator("main")).toContainText("7. Late and critical questions");
+  await page.locator("section.chart-section").first().screenshot({ path: "docs/screenshots/chart6-deadlines.png" });
+  await page.goto("/planning?month=2026-11");
   await page.click("text=no deadline");
   await expect(page.locator("table.planning")).toContainText("11.01");
   const res = await page.request.get("/export/planning?month=2026-11&format=xlsx");

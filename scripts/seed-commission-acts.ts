@@ -21,7 +21,7 @@ type Instrument = {
   questions?: { code: string; rationale: string }[];
   deadlines?: Deadline[];
 };
-type Deadline = { article: string; obligation: string; party: string; date: string; previous?: string; recurrence?: string; note?: string };
+type Deadline = { article: string; short?: string; obligation: string; party: string; date: string; previous?: string; recurrence?: string; note?: string };
 type Case = { key: string; code: string; title: string; question: string; description?: string; unfavourable: string; acts: { act: string; state: string; note: string }[] };
 
 const AGREED_URL = "https://data.consilium.europa.eu/doc/document/ST-16229-2026-INIT/en/pdf";
@@ -52,31 +52,31 @@ export const INSTRUMENTS: Instrument[] = [
     ],
     // dates as written in the agreed text ST 16229/26; previous dates only where the text itself states them (recitals 2, 3, 9)
     deadlines: [
-      { article: "Art. 12(2)(a)", party: "operators", date: "2026-02-05", recurrence: "and by 5 Feb 2027 and 5 Feb 2028",
+      { article: "Art. 12(2)(a)", short: "EU operators: source-level report (operated)", party: "operators", date: "2026-02-05", recurrence: "and by 5 Feb 2027 and 5 Feb 2028",
         obligation: "Operators in the EU: report source-level methane emissions, operated assets." },
-      { article: "Art. 12(2)(b)", party: "operators", date: "2027-02-05", recurrence: "and by 5 Feb 2028 and 5 Feb 2029",
+      { article: "Art. 12(2)(b)", short: "EU operators: source-level report (non-operated)", party: "operators", date: "2027-02-05", recurrence: "and by 5 Feb 2028 and 5 Feb 2029",
         obligation: "Operators in the EU: report source-level methane emissions, non-operated assets not reported under (a)." },
-      { article: "Art. 12(3)(a)", party: "operators", date: "2029-02-05", recurrence: "then every year by 31 May", note: NOT_CHECKED,
+      { article: "Art. 12(3)(a)", short: "EU operators: verified site-level report", party: "operators", date: "2029-02-05", recurrence: "then every year by 31 May", note: NOT_CHECKED,
         obligation: "Operators in the EU: source-level report complemented by site-level measurements, assessed by a verifier, operated assets." },
-      { article: "Art. 12(3)(b)", party: "operators", date: "2030-08-05", recurrence: "then every year by 31 May", note: NOT_CHECKED,
+      { article: "Art. 12(3)(b)", short: "Non-operated assets: verified site-level report", party: "operators", date: "2030-08-05", recurrence: "then every year by 31 May", note: NOT_CHECKED,
         obligation: "Operators in the EU: source-level report complemented by site-level measurements, assessed by a verifier, non-operated assets." },
-      { article: "Art. 28(1)", party: "importers", date: "2030-05-31", previous: "2027-01-01", recurrence: "then every year",
+      { article: "Art. 28(1)", short: "Importers: equivalent MRV", party: "importers", date: "2030-05-31", previous: "2027-01-01", recurrence: "then every year",
         note: "The first report covers supply in calendar year 2029 (reported in the press as '1 January 2029').",
         obligation: "Importers: demonstrate and report that contracts concluded or renewed on or after 4 Aug 2024 cover only fuel subject to MRV equivalent at producer level." },
-      { article: "Art. 28(2)", party: "importers", date: "2030-05-31", recurrence: "then every year", note: NOT_CHECKED,
+      { article: "Art. 28(2)", short: "Importers: efforts on older contracts", party: "importers", date: "2030-05-31", recurrence: "then every year", note: NOT_CHECKED,
         obligation: "Importers: report the results of their efforts for contracts concluded before 4 Aug 2024, with justification in case of failure." },
-      { article: "Art. 28(3)", party: "commission", date: "2027-12-31",
+      { article: "Art. 28(3)", short: "Commission implementing acts", party: "commission", date: "2027-12-31",
         obligation: "Commission: implementing act defining methods to transfer methane-emissions information from producer to importer (advisory procedure)." },
-      { article: "Art. 28(5)", party: "commission", date: "2027-12-31",
+      { article: "Art. 28(5)", short: "Commission implementing acts", party: "commission", date: "2027-12-31",
         obligation: "Commission: implementing act defining the criteria of sufficiently robust (equivalent) verification (advisory procedure)." },
-      { article: "Art. 28(6)", party: "commission", date: "2027-12-31", note: NOT_CHECKED,
+      { article: "Art. 28(6)", short: "Commission implementing acts", party: "commission", date: "2027-12-31", note: NOT_CHECKED,
         obligation: "Commission: implementing act on the procedure and evidence for third-country equivalence (examination procedure)." },
-      { article: "Art. 29(1)", party: "union_producers_importers", date: "2030-08-05", previous: "2028-08-05", recurrence: "then every year by 31 May",
+      { article: "Art. 29(1)", short: "Methane-intensity report", party: "union_producers_importers", date: "2030-08-05", previous: "2028-08-05", recurrence: "then every year by 31 May",
         obligation: "EU producers and importers: report the methane intensity of crude oil, natural gas and coal placed on the EU market." },
-      { article: "Art. 29(2)", party: "union_producers_importers", date: "2031-08-05", previous: "2030-08-05", recurrence: "then every year by 31 May",
+      { article: "Art. 29(2)", short: "Maximum methane-intensity values", party: "union_producers_importers", date: "2031-08-05", previous: "2030-08-05", recurrence: "then every year by 31 May",
         note: "Applies to supply contracts concluded or renewed after 5 Aug 2030.",
         obligation: "EU producers and importers: demonstrate that methane intensity is below the maximum values set under Art. 29(6)." },
-      { article: "Art. 36(1)", party: "commission", date: "2028-01-01", previous: "2028-01-01", recurrence: "then every 5 years",
+      { article: "Art. 36(1)", short: "Commission review report", party: "commission", date: "2028-01-01", previous: "2028-01-01", recurrence: "then every 5 years",
         note: "Date unchanged; the content of the first report is widened (verifiers, compliance solutions, equivalence).",
         obligation: "Commission: report to Parliament and Council on the application of the Regulation." },
     ],
@@ -179,9 +179,9 @@ export async function seedCommissionActs(connectionString: string, commit: boole
         const e = await record("instrument_deadlines", KEY(`${ins.key}|deadline|${d.article}`));
         if (!e.created) continue;
         newDeadlines++;
-        await c.query(`insert into app.instrument_deadlines(id, instrument_id, article, obligation, obligated_party, deadline_date, previous_date, recurrence, legal_status, source_url, note)
-          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`, [e.id, r.id, d.article, d.obligation, d.party, d.date, d.previous ?? null, d.recurrence ?? null,
-          ins.text_status === "in_force" ? "in_force" : "agreed_text", AGREED_URL, d.note ?? null]);
+        await c.query(`insert into app.instrument_deadlines(id, instrument_id, article, obligation, obligated_party, deadline_date, previous_date, recurrence, legal_status, source_url, note, short_title)
+          values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`, [e.id, r.id, d.article, d.obligation, d.party, d.date, d.previous ?? null, d.recurrence ?? null,
+          ins.text_status === "in_force" ? "in_force" : "agreed_text", AGREED_URL, d.note ?? null, d.short ?? null]);
       }
       if (newDeadlines) report.push(`created ${newDeadlines} deadline(s) on ${ins.code}`);
       for (const q of ins.questions ?? []) {
