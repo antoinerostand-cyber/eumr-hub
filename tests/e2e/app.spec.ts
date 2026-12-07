@@ -346,7 +346,8 @@ test("Commission implementing acts: list, instrument, separate dated events, lin
   // deadlines of the agreed text, with the previous date where the text gives it
   await expect(page.locator("#deadlines")).toBeVisible();
   await expect(page.locator("table.deadlines tr", { hasText: "Art. 28(1)" })).toContainText("2030-05-31");
-  await expect(page.locator("table.deadlines tr", { hasText: "Art. 28(1)" })).toContainText("was 2027-01-01");
+  await expect(page.locator("table.deadlines tr", { hasText: "Art. 28(1)" })).toContainText("was 2028-05-31");
+  await expect(page.locator("table.deadlines tr", { hasText: "no date specified" })).toContainText("Art. 29(6)");
   await page.locator("table.deadlines").screenshot({ path: "docs/screenshots/deadlines.png" });
   await page.click("td.code >> text=IA-004");
   await expect(page.locator("h1")).toContainText("criteria for sufficiently robust verification");

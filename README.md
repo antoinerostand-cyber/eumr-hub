@@ -106,6 +106,7 @@ first, Excel export. Proposed question → deadline links (validated on the prop
 
 ```bash
 npx tsx scripts/seed-question-deadlines.ts --commit
+npx tsx scripts/seed-update-2026-12-oies.ts --commit
 ```
 
 ## The platform is the reference (Excel is an export)

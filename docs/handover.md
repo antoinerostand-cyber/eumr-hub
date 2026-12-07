@@ -21,6 +21,7 @@ Tests: `npm test` → **98 passed**; `npm run test:e2e` → **16 passed**.
 | Initial data | `npx tsx scripts/seed-commission-acts.ts --commit` (re-run reuses the same records; reports unresolved question codes) |
 | Regulatory deadlines (migration 018) | 12 dated obligations of the agreed amendment on IA-002, with previous date where the text states it; shown on Commission acts |
 | Back-planning (migration 019) | `npx tsx scripts/seed-question-deadlines.ts --commit` proposes one deadline per question (85 links; 32 questions on obligations the amendment does not date have none). Page `/planning` + Excel export `/export/planning?format=xlsx`. Defaults: margin 6 months, steps 3/6/6/3 months, critical < 3 months. No responsible party (owner decision). Charts 6 (deadline timeline) and 7 (late list) in the Charts pack; both also on the dashboard (D39) |
+| OIES update, Dec 2026 (migration 021, D40) | `npx tsx scripts/seed-update-2026-12-oies.ts --commit`: source R40, 3 deadlines of the Regulation in force on IA-001 (one undated), previous dates of Art. 12(3)(a)/(b) and 28(1), 8 proposed question → deadline links. Idempotent; a removed link is not re-proposed |
 | Not done (owner decision: focus on implementing acts) | Interview source, UNEP/OGMP indicators, verifier profiles, M/624, NPL, pathway comparison, MiQ–OGMP question, Network of Competent Authorities, re-rating proposals |
 
 Tests: `npm test` → 8 files, **98 passed**; `npm run test:e2e` → **16 passed**. Screenshots: `docs/screenshots/acts-*.png`.

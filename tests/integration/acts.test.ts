@@ -28,16 +28,27 @@ describe("Commission implementing acts", () => {
     const d = (art: string) => a!.deadlines.find((x: { article: string }) => x.article === art);
     const iso = (v: string | Date | null) => (v ? new Date(v).toISOString().slice(0, 10) : null);
     expect(a!.deadlines).toHaveLength(12);
-    expect([iso(d("Art. 28(1)").deadline_date), iso(d("Art. 28(1)").previous_date), d("Art. 28(1)").obligated_party]).toEqual(["2030-05-31", "2027-01-01", "importers"]);
+    expect([iso(d("Art. 28(1)").deadline_date), iso(d("Art. 28(1)").previous_date), d("Art. 28(1)").obligated_party]).toEqual(["2030-05-31", "2028-05-31", "importers"]);
     expect([iso(d("Art. 29(1)").deadline_date), iso(d("Art. 29(1)").previous_date)]).toEqual(["2030-08-05", "2028-08-05"]);
     expect([iso(d("Art. 29(2)").deadline_date), iso(d("Art. 29(2)").previous_date)]).toEqual(["2031-08-05", "2030-08-05"]);
     for (const art of ["Art. 28(3)", "Art. 28(5)", "Art. 28(6)"]) expect([iso(d(art).deadline_date), d(art).obligated_party]).toEqual(["2027-12-31", "commission"]);
     expect(iso(d("Art. 12(3)(a)").deadline_date)).toBe("2029-02-05");
-    expect(d("Art. 12(3)(a)").previous_date).toBeNull();
+    expect(iso(d("Art. 12(3)(a)").previous_date)).toBe("2027-02-05"); // OIES, Dec 2026
+    expect(iso(d("Art. 12(3)(b)").previous_date)).toBe("2028-08-05");
     expect(a!.deadlines.every((x: { legal_status: string }) => x.legal_status === "agreed_text")).toBe(true);
     const all = await as(U.researcher, (db) => listDeadlines(db));
-    expect(all.map((x: { deadline_date: string }) => iso(x.deadline_date))).toEqual([...all.map((x: { deadline_date: string }) => iso(x.deadline_date))].sort());
+    const dated = all.filter((x: { deadline_date: string | null }) => x.deadline_date).map((x: { deadline_date: string }) => iso(x.deadline_date));
+    expect(dated).toEqual([...dated].sort());
+    expect(all.at(-1).deadline_date).toBeNull(); // the undated delegated act comes last
+    expect(all).toHaveLength(15);
     expect(await as(U.contributorB, (db) => listDeadlines(db))).toHaveLength(0);
+  });
+
+  it("records the unchanged deadlines of the Regulation in force (OIES, Dec 2026) on IA-001", async () => {
+    const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-001"));
+    const iso = (v: string | Date | null) => (v ? new Date(v).toISOString().slice(0, 10) : null);
+    expect(a!.deadlines.map((x: { article: string; deadline_date: string | null; legal_status: string }) => [x.article, iso(x.deadline_date), x.legal_status]))
+      .toEqual([["Art. 27(1)", "2027-05-31", "in_force"], ["Art. 29(4)", "2027-08-05", "in_force"], ["Art. 29(6)", null, "in_force"]]);
   });
 
   it("links questions and cases, with an explicit evidence state", async () => {

@@ -1,7 +1,7 @@
 /**
  * Back-planning: for each question, the date by which it must be resolved (earliest linked regulatory deadline minus a
  * margin), the time still needed from its status of the month (default durations per step), and the resulting margin.
- * Same month view as the charts; nothing is stored. No responsible party is inferred.
+ * Undated deadlines are ignored. Same month view as the charts; nothing is stored. No responsible party is inferred.
  */
 import type { Db } from "./db";
 import { monthView } from "./monthly";
@@ -61,7 +61,7 @@ export async function backPlanning(db: Db, period: string) {
   const links = (await db.query<{ sub_issue_id: string; date: string; article: string; obligation: string; short: string; review_status: string }>(
     `select l.sub_issue_id, to_char(d.deadline_date, 'YYYY-MM-DD') as date, d.article, d.obligation, coalesce(d.short_title, d.article) as short, r.review_status
        from app.question_deadlines l join app.records r on r.id = l.id join app.instrument_deadlines d on d.id = l.deadline_id
-      where not r.archived and l.sub_issue_id = any($1::uuid[]) order by d.deadline_date, d.article`, [v.rows.map((r) => r.id)])).rows;
+      where not r.archived and d.deadline_date is not null and l.sub_issue_id = any($1::uuid[]) order by d.deadline_date, d.article`, [v.rows.map((r) => r.id)])).rows;
   const byQ = new Map<string, typeof links>();
   for (const l of links) byQ.set(l.sub_issue_id, [...(byQ.get(l.sub_issue_id) ?? []), l]);
   const rows: PlanRow[] = v.rows.map((r) => {
