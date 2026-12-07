@@ -6,7 +6,8 @@
  *     on the methane-intensity methodology (Art. 29(4), 5 Aug 2027), importers' Annex IX report (Art. 27(1), 31 May 2027),
  *     and the undated delegated act on maximum methane-intensity values (Art. 29(6));
  *  3. previous dates of the amended deadlines, as given by OIES (Art. 12(3)(a)/(b), Art. 28(1));
- *  4. proposed question → deadline links (status Submitted, validated on the proposals screen).
+ *  4. proposed question → deadline links (status Submitted, validated on the proposals screen);
+ *  5. owner-validated wording added to the assessment of 06.02, 11.02 and 10.03, with R40 as a source (no status change).
  * Idempotent. Requires seed-commission-acts.ts and seed-question-deadlines.ts to have run.
  *   npx tsx scripts/seed-update-2026-12-oies.ts            (dry-run)
  *   npx tsx scripts/seed-update-2026-12-oies.ts --commit
@@ -46,6 +47,13 @@ export const OIES_LINKS: [string, string, string][] = [
   ["C15.01", "Art. 29(4)", "numerator, denominator and boundary are set by the intensity methodology, due 5 Aug 2027"],
   ["C15.02", "Art. 29(4)", "how a blend inherits intensity depends on the intensity methodology, due 5 Aug 2027"],
   ["C13.01", "Art. 27(1)", "the Annex IX report for coal is already due every year; next report 31 May 2027"],
+];
+
+const OIES_NOTE = "OIES, Dec 2026 (R40):";
+export const OIES_WORDING: [string, string][] = [
+  ["06.02", "The agreed text accepts continuous site-level monitoring that meets the performance requirements as site-level measurement under Art. 12(3); OGMP 2.0 considers it insufficient as a single technology. The Art. 12 route is an alternative to OGMP Level 5."],
+  ["11.02", "The agreed text accepts continuous site-level monitoring that meets the performance requirements as site-level measurement under Art. 12(3); OGMP 2.0 considers it insufficient as a single technology. The Art. 12 route is an alternative to OGMP Level 5."],
+  ["10.03", "The Regulation does not require independent verification of methane-intensity figures. Open question: will competent authorities and buyers accept self-reported figures?"],
 ];
 
 export async function seedUpdateOies(connectionString: string, commit: boolean) {
@@ -115,6 +123,22 @@ export async function seedUpdateOies(connectionString: string, commit: boolean) 
       created++;
     }
     report.push(`question → deadline links proposed: ${created}`);
+
+    // 5. owner-validated wording (appended once; the record is marked as edited in the platform so a workbook import keeps it)
+    const src = (await c.query<{ id: string; code: string }>("select s.id, s.code from app.sources s join app.records r on r.id = s.id where r.import_key = 'acts|source|oies-postponing-2026-12'")).rows[0];
+    for (const [code, text] of OIES_WORDING) {
+      const q = (await c.query<{ id: string; assessment_text: string | null }>("select id, assessment_text from app.sub_issues where code = $1 and taxonomy_version = 'v03' and active", [code])).rows[0];
+      if (!q) { unresolved.push(`${code}: question not found`); continue; }
+      if (!(q.assessment_text ?? "").includes(OIES_NOTE)) {
+        await c.query("update app.sub_issues set assessment_text = $2 where id = $1", [q.id, [q.assessment_text, `${OIES_NOTE} ${text}`].filter(Boolean).join("\n\n")]);
+        await c.query("update app.records set locally_modified = true where id = $1", [q.id]);
+        report.push(`added   OIES wording to ${code}`);
+      } else report.push(`kept    OIES wording of ${code}`);
+      if (src && !(await c.query("select 1 from app.sub_issue_sources where sub_issue_id = $1 and source_id = $2", [q.id, src.id])).rowCount) {
+        const l = await record("sub_issue_sources", `acts|oies|${code}|src`);
+        if (l.created) await c.query("insert into app.sub_issue_sources(id, sub_issue_id, source_id, context) values ($1,$2,$3,'OIES Energy Comment, Dec 2026')", [l.id, q.id, src.id]);
+      }
+    }
     await c.query(commit ? "commit" : "rollback");
   } catch (e) {
     await c.query("rollback");

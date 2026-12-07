@@ -49,6 +49,10 @@ describe("Commission implementing acts", () => {
     const iso = (v: string | Date | null) => (v ? new Date(v).toISOString().slice(0, 10) : null);
     expect(a!.deadlines.map((x: { article: string; deadline_date: string | null; legal_status: string }) => [x.article, iso(x.deadline_date), x.legal_status]))
       .toEqual([["Art. 27(1)", "2027-05-31", "in_force"], ["Art. 29(4)", "2027-08-05", "in_force"], ["Art. 29(6)", null, "in_force"]]);
+    // owner-validated wording, appended once, with R40 as a source
+    const rows = (await owner((c) => c.query(`select q.code, q.assessment_text, (select count(*) from app.sub_issue_sources l join app.sources s on s.id = l.source_id
+      where l.sub_issue_id = q.id and s.title like 'Postponing EU Methane%')::int as n from app.sub_issues q where q.code in ('06.02','11.02','10.03') and q.taxonomy_version = 'v03' order by q.code`))).rows;
+    for (const r of rows) expect([r.code, r.assessment_text.split("OIES, Dec 2026 (R40):").length, r.n]).toEqual([r.code, 2, 1]);
   });
 
   it("links questions and cases, with an explicit evidence state", async () => {
