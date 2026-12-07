@@ -6,7 +6,8 @@
  *     on the methane-intensity methodology (Art. 29(4), 5 Aug 2027), importers' Annex IX report (Art. 27(1), 31 May 2027),
  *     and the undated delegated act on maximum methane-intensity values (Art. 29(6));
  *  3. previous dates of the amended deadlines, as given by OIES (Art. 12(3)(a)/(b), Art. 28(1));
- *  4. proposed question → deadline links (status Submitted, validated on the proposals screen);
+ *  4. proposed question → deadline links (status Submitted, validated on the proposals screen; links to issue 05,
+ *     removed on 7 Dec 2026, no longer proposed);
  *  5. owner-validated wording added to the assessment of 06.02, 11.02 and 10.03, with R40 as a source (no status change).
  * Idempotent. Requires seed-commission-acts.ts and seed-question-deadlines.ts to have run.
  *   npx tsx scripts/seed-update-2026-12-oies.ts            (dry-run)
@@ -39,9 +40,6 @@ const PREVIOUS = [
     note: `The first report covers supply in calendar year 2029. Before the amendment: obligation from 1 Jan 2027, first report by 31 May 2028 (${OIES}).` },
 ];
 export const OIES_LINKS: [string, string, string][] = [
-  ["05.01", "Art. 29(4)", "volume and intensity allocation depends on the Commission's intensity methodology, due 5 Aug 2027"],
-  ["05.02", "Art. 29(4)", "treatment of residual and unknown origin depends on the intensity methodology, due 5 Aug 2027"],
-  ["05.03", "Art. 29(4)", "portfolio aggregation depends on the intensity methodology, due 5 Aug 2027"],
   ["10.01", "Art. 29(4)", "system boundaries and denominator are set by the intensity methodology, due 5 Aug 2027"],
   ["10.02", "Art. 29(4)", "reporting period and annualisation are set by the intensity methodology, due 5 Aug 2027"],
   ["C15.01", "Art. 29(4)", "numerator, denominator and boundary are set by the intensity methodology, due 5 Aug 2027"],

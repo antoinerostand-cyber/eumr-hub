@@ -43,7 +43,7 @@ describe("coal workspace", () => {
   it("keeps the two workspaces apart in lists, search and month views", async () => {
     const og = await inWs(U.researcher, "og", (db) => listIssues(db, {}));
     const coal = await inWs(U.researcher, "coal", (db) => listIssues(db, {}));
-    expect(og).toHaveLength(21);
+    expect(og).toHaveLength(19);
     expect(og.some((i) => i.code.startsWith("C") || i.code === "21")).toBe(false);
     expect(coal).toHaveLength(18);
     expect((await inWs(U.researcher, "coal", (db) => listSources(db, {}))).map((s) => s.code)).toContain("PKW");

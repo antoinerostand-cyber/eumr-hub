@@ -7,18 +7,18 @@ const today = new Date().toISOString().slice(0, 10);
 
 describe("changes since a date and editable active questions", () => {
   it("lists a platform edit of an active question with before/after, without workbook imports", async () => {
-    const original = (await as(U.coordinator, (db) => db.query(`select success_criterion from app.sub_issues where code = '05.01' and taxonomy_version = 'v03'`))).rows[0].success_criterion;
-    await as(U.coordinator, (db) => db.query(`update app.sub_issues set success_criterion = 'SYNTHETIC edited criterion' where code = '05.01' and taxonomy_version = 'v03'`));
+    const original = (await as(U.coordinator, (db) => db.query(`select success_criterion from app.sub_issues where code = '06.01' and taxonomy_version = 'v03'`))).rows[0].success_criterion;
+    await as(U.coordinator, (db) => db.query(`update app.sub_issues set success_criterion = 'SYNTHETIC edited criterion' where code = '06.01' and taxonomy_version = 'v03'`));
     const { entries } = await as(U.researcher, (db) => changesSince(db, today));
-    const e = entries.find((x) => x.kind === "updated" && x.label.startsWith("05.01"));
+    const e = entries.find((x) => x.kind === "updated" && x.label.startsWith("06.01"));
     expect(e).toBeTruthy();
-    expect(e!.href).toBe("/questions/05.01");
+    expect(e!.href).toBe("/questions/06.01");
     expect(e!.fields.find((f) => f.field === "success_criterion")?.after).toBe("SYNTHETIC edited criterion");
     expect(entries.every((x) => x.who !== "workbook import")).toBe(true);
     const withImports = await as(U.researcher, (db) => changesSince(db, today, { includeImports: true }));
     expect(withImports.entries.length).toBeGreaterThan(entries.length);
     // put the workbook value back (other suites re-import the workbook and expect no difference)
-    await as(U.coordinator, (db) => db.query(`update app.sub_issues set success_criterion = $1 where code = '05.01' and taxonomy_version = 'v03'`, [original]));
+    await as(U.coordinator, (db) => db.query(`update app.sub_issues set success_criterion = $1 where code = '06.01' and taxonomy_version = 'v03'`, [original]));
   });
 
   it("shows nothing to an account that cannot read the records", async () => {

@@ -14,6 +14,7 @@ import { readWorkbook } from "./read";
 import { buildPlan, EXPECTED_HEADERS, type LogEntry, type Planned, type Vocab } from "./plan";
 import { stableStringify } from "./parse";
 import { applyCutover } from "./og_cutover";
+import { stripIssueCodes } from "./removed";
 
 export const SYSTEM_IMPORT_USER = "00000000-0000-0000-0000-000000000001";
 
@@ -73,6 +74,28 @@ function same(dbv: unknown, planned: unknown): boolean {
   return stableStringify(n(dbv)) === stableStringify(n(planned));
 }
 
+/**
+ * Drop the issues removed by decision (app.removed_issues, oil & gas keys) and every planned row that refers to them,
+ * directly or through another dropped row (questions, observations, links, lineage).
+ */
+async function withoutRemovedIssues(c: Client, plan: Planned[], log: LogEntry[]): Promise<Planned[]> {
+  const removed = new Set((await c.query<{ code: string }>("select code from app.removed_issues where workspace = 'og'")).rows.map((r) => r.code));
+  if (!removed.size) return plan;
+  const dropped = new Set(plan.filter((p) => p.type === "issues" && removed.has(p.key)).map((p) => `issues|${p.key}`));
+  if (!dropped.size) return plan;
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const p of plan) {
+      const k = `${p.type}|${p.key}`;
+      if (!dropped.has(k) && Object.values(p.refs ?? {}).some(([t, key]) => dropped.has(`${t}|${key}`))) { dropped.add(k); changed = true; }
+    }
+  }
+  // organisations list their issue IDs as text: the removed codes are dropped from it
+  for (const p of plan) if (p.type === "organisations" && typeof p.values.issue_ids_raw === "string") p.values.issue_ids_raw = stripIssueCodes(p.values.issue_ids_raw, removed);
+  log.push({ severity: "info", code: "removed_issue_skipped", message: `${dropped.size} workbook rows belong to removed issues (${[...removed].sort().join(", ")}) and were skipped` });
+  return plan.filter((p) => !dropped.has(`${p.type}|${p.key}`));
+}
+
 export async function runImport(opts: { file: string; commit: boolean; connectionString: string; operator?: string }): Promise<ImportSummary> {
   const buf = fs.readFileSync(opts.file);
   const checksum = crypto.createHash("sha256").update(buf).digest("hex");
@@ -83,7 +106,9 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
   const mode = opts.commit ? "commit" : "dry_run";
   try {
     const vocab = await loadVocab(c);
-    const { plan, log, rawRows, profile, v04, coal, workspace } = buildPlan(wb, vocab);
+    const built = buildPlan(wb, vocab);
+    const { log, rawRows, profile, v04, coal, workspace } = built;
+    const plan = await withoutRemovedIssues(c, built.plan, log);
     const prev = await c.query("select id, started_at from app.import_batches where checksum=$1 and mode='commit' and status='completed' order by started_at desc limit 1", [checksum]);
     if (prev.rowCount) log.push({ severity: "info", code: "same_checksum", message: `Identical file already committed (batch ${prev.rows[0].id}); expecting no changes.` });
 
