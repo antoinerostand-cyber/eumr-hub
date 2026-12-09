@@ -19,12 +19,13 @@ const ROLE_LABEL: Record<string, string> = {
 const SHORT: Record<string, string> = { open: "Open", candidate_solutions: "Cand.", under_validation: "Valid.", partially_resolved: "Part.", resolved: "Res.", X: "N/A" };
 const fams = FAMILIES.filter((f) => f.id !== "other");
 
-export function StageLegend({ t, withX = true }: { t: Terms; withX?: boolean }) {
+export function StageLegend({ t, withX = true, carried = false }: { t: Terms; withX?: boolean; carried?: boolean }) {
   return (
     <div className="chart-legend">
       {t.stages.filter((s) => withX || s.code !== "X").map((s) => (
         <span key={s.code} className="lg-item" title={s.definition ?? ""}><svg className="swatch-svg" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" rx="2" fill={s.fill} stroke="#9aa3ad" /></svg> {s.label}</span>
       ))}
+      {carried && <span className="lg-item"><svg className="swatch-svg" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" rx="2" fill="#E6E9ED" stroke="#7a828c" strokeDasharray="3 2" /></svg> latest earlier status, not yet reviewed this month</span>}
       <span className="small muted">▲ progressed · ▼ regressed since the previous month</span>
     </div>
   );
@@ -71,7 +72,7 @@ export function ImplementationMap({ v, t, link = true }: { v: MonthView; t: Term
   const H = y + 4;
   return (
     <figure className="chart chart-map">
-      <StageLegend t={t} />
+      <StageLegend t={t} carried={v.carriedCount > 0} />
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`EUMR implementation by sub-issue, ${v.period}`}>
         {placed.map(({ l, top }, k) => {
           if (l.kind === "head") return <text key={`h${k}`} x={0} y={top + 17} fontSize="13" fontWeight="700" fill={INK}>{l.name}</text>;
@@ -84,12 +85,12 @@ export function ImplementationMap({ v, t, link = true }: { v: MonthView; t: Term
                 const st = termOf(t.stages, r.stage);
                 const x = labelW + n * cellW;
                 const title = wrap(`${r.code} ${r.title}`, perLine, 2);
-                const flags = movementText(r, t);
-                const tip = `${r.code} ${r.title}\n${st.label}\nCompared with ${v.prevPeriod}: ${r.comparison}`;
+                const flags = r.carried ? `${r.carried.period} status · not yet reviewed` : movementText(r, t);
+                const tip = `${r.code} ${r.title}\n${st.label}${r.carried ? ` (status of ${r.carried.period}; not yet reviewed in ${v.period})` : ""}\nCompared with ${v.prevPeriod}: ${r.comparison}`;
                 const body = (
                   <g>
                     <title>{tip}</title>
-                    <rect x={x + 2} y={top + 2} width={cellW - 4} height={rowH - 4} rx={4} fill={st.fill} />
+                    <rect x={x + 2} y={top + 2} width={cellW - 4} height={rowH - 4} rx={4} fill={st.fill} fillOpacity={r.carried ? 0.45 : 1} stroke={r.carried ? "#7a828c" : "none"} strokeDasharray="4 3" />
                     <text x={x + 9} y={top + 15} fontSize="10" fill={st.text}><tspan fontWeight={700}>{r.code}</tspan>{" " + title[0].slice(r.code.length).trimStart()}</text>
                     {title[1] && <text x={x + 9} y={top + 27} fontSize="10" fill={st.text}>{title[1]}</text>}
                     <text x={x + 9} y={top + 42} fontSize="10" fontWeight={700} fill={st.text}>{st.label}</text>
@@ -157,7 +158,7 @@ export function StageByCommunity({ v, t }: { v: MonthView; t: Terms }) {
           <tr><th scope="row">All communities</th>{t.stages.map((s) => <td key={s.code} className="num"><strong>{v.stageCounts[s.code] ?? 0}</strong></td>)}<td className="num"><strong>{v.assessed} / {v.total}</strong></td></tr>
         </tbody>
       </table></div>
-      <p className="small muted">Distinct active questions for {v.period}. Assessed denominator = questions with a review this month ({v.assessed}); X = no review this month ({v.stageCounts.X}).</p>
+      <p className="small muted">Distinct active questions for {v.period}. Assessed denominator = questions with a review this month ({v.assessed}); X = no review this month ({v.stageCounts.X}).{v.carriedCount > 0 && <> Review in progress: {v.carriedCount} question(s) not yet reviewed are counted with their latest earlier status ({v.carriedFrom.join(", ")}).</>}</p>
     </figure>
   );
 }

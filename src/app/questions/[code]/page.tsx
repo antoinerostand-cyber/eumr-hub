@@ -84,7 +84,8 @@ export default async function QuestionPage({ params, searchParams }: { params: P
                   {o.movement_note && <><dt>Note</dt><dd><Text>{o.movement_note}</Text></dd></>}
                   {o.corrects_id && <><dt>Correction</dt><dd>Corrected record: {o.correction_reason}</dd></>}
                 </dl>
-              ) : <Empty>No review recorded for {mv!.period}{" "}(not assessed). Nothing is carried forward from an earlier month.</Empty>}
+              ) : row.carried ? <Empty>Not yet reviewed in {mv!.period} (review in progress). Latest earlier status: {st(row.carried.readiness ?? "X")?.label} ({row.carried.period}).</Empty>
+                : <Empty>No review recorded for {mv!.period}{" "}(not assessed). Nothing is carried forward into a closed month.</Empty>}
               {isReviewer && mv && <p><Link className="btn" href={`/monthly/${mv.period}/${q.code}`}>{mv.status === "closed" ? "Record a correction" : o ? "Edit this month's review" : "Review this question"}</Link></p>}
             </>
           ) : <Empty>No review month available.</Empty>}

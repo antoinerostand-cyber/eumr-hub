@@ -44,7 +44,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           <p className="small muted">Regulation (EU) 2024/1787. Provisional editorial judgements on records you are authorised to read (data as of {fmtDate(t.as_of)}); not compliance findings, not for publication. <Link href="/about">Scope and method</Link></p>
         </div>
         {mv && <div className="dash-actions no-print"><MonthPicker months={m.months} current={mv.period} action="/" />
-          <Link className="btn" href={`/charts?month=${mv.period}&c=1&c=6&c=7`}>Monthly report (3 charts, PDF)</Link></div>}
+          <Link className="btn" href={`/charts?month=${mv.period}&c=1&c=6&c=8`}>Monthly report (3 charts, PDF)</Link></div>}
       </div>
 
       {mv && st && p ? (

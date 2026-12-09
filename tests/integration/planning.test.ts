@@ -139,3 +139,24 @@ describe("year plan (D44)", () => {
     await as(U.coordinator, (db) => db.query(`update app.sub_issues set validation_route = 'to_confirm' where code = '10.01' and taxonomy_version = 'v03' and workspace = 'og'`));
   });
 });
+
+describe("month under review (D47)", () => {
+  it("a draft month shows the latest earlier status of questions not yet reviewed, marked; reviewed counts stay honest", async () => {
+    const { monthView, monthStory, latestBefore } = await import("../../src/lib/monthly");
+    await as(U.coordinator, (db) => db.query(`insert into app.review_months(period, status, opened_by) values ('2027-06', 'draft', app.current_user_id()) on conflict do nothing`));
+    const v = await as(U.coordinator, (db) => monthView(db, "2027-06"));
+    const before = await as(U.coordinator, (db) => latestBefore(db, "2027-06"));
+    expect(v.assessed).toBe(0);
+    expect(v.carriedCount).toBe(v.rows.filter((r) => before.has(r.id)).length);
+    expect(v.carriedCount).toBeGreaterThan(50);
+    for (const r of v.rows.filter((x) => x.carried)) {
+      expect(r.stage).toBe(before.get(r.id)!.readiness);
+      expect(r.comparison).toBe("No review");
+    }
+    expect(v.stageCounts.X).toBe(v.total - v.carriedCount);
+    expect(monthStory(v, (c) => c).map).toContain("0 of 56 questions reviewed so far");
+    // a closed month never carries anything forward
+    const nov = await as(U.coordinator, (db) => monthView(db, "2026-11"));
+    expect(nov.carriedCount).toBe(0);
+  });
+});

@@ -7,6 +7,8 @@ import { FamilyStages, ImplementationMap, MonthTable, MovementChart, RoleMatrixV
 import { MonthPicker } from "@/components/MonthPicker";
 import { DeadlineTimeline, LateList } from "@/components/planningCharts";
 import { backPlanning, planningStory } from "@/lib/planning";
+import { defaultYear, yearPlan } from "@/lib/yearPlan";
+import { YearGantt } from "@/components/YearGantt";
 import { PrintButton } from "@/components/PrintButton";
 import { qs, type SP } from "@/components/ui";
 
@@ -18,6 +20,7 @@ const CHARTS = [
   { id: "5", title: "Movement since the previous month" },
   { id: "6", title: "Regulatory deadlines and back-planning" },
   { id: "7", title: "Late and critical questions" },
+  { id: "8", title: "Steps by month (year plan)" },
 ] as const;
 
 export default async function ChartsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -30,8 +33,8 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
   const wsName = ws === "coal" ? "Coal" : "Oil & Gas";
   const data = await withUser(user.id, async (db) => {
     const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
-    if (!m.period) return { m, v: null, t: await stageTerms(db), rows: [], issueCount: 0, p: null };
-    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), p: await backPlanning(db, m.period), issueCount: Number((await db.query("select count(*) from app.issues where workspace = app.current_ws() and active")).rows[0].count) };
+    if (!m.period) return { m, v: null, t: await stageTerms(db), rows: [], issueCount: 0, p: null, yp: null };
+    return { m, v: await monthView(db, m.period), t: await stageTerms(db), rows: await actorRows(db), p: await backPlanning(db, m.period), yp: await yearPlan(db, m.period, defaultYear(m.period)), issueCount: Number((await db.query("select count(*) from app.issues where workspace = app.current_ws() and active")).rows[0].count) };
   });
   const { m, v, t } = data;
   if (!v) return <><h1>Charts — {wsName}</h1><p className="unknown">No review month is available to you yet.</p></>;
@@ -44,11 +47,12 @@ export default async function ChartsPage({ searchParams }: { searchParams: Promi
     "4": <FamilyStages v={v} t={t} rows={data.rows} />,
     "5": <MovementChart v={v} t={t} />,
     "6": data.p ? <DeadlineTimeline p={data.p} t={t} /> : null,
+    "8": data.yp ? <><YearGantt y={data.yp} t={t} /><p className="small no-print"><Link href={`/planning/year?month=${v.period}&year=${data.yp.year}`}>Year plan: what to launch each quarter →</Link></p></> : null,
     "7": data.p ? <><LateList p={data.p} t={t} /><p className="small no-print"><Link href={`/planning?month=${v.period}`}>Back-planning table and Excel export →</Link></p></> : null,
   };
   const ps = data.p ? planningStory(data.p) : "";
   const story: Record<string, string> = { "1": st.map, "2": st.community, "3": "Issue-level map of who is proposed for each role. It is a static baseline, not a monthly measure.", "4": st.fieldwork, "5": st.gaps,
-    "6": ps, "7": data.p ? `One bar per late or critical question, margin in months (latest start date compared with the end of ${v.period}).` : "" };
+    "6": ps, "8": data.yp ? `${data.yp.year}: ${data.yp.quarters.map((q) => `${q.launches} step(s) to launch in ${q.label}`).join(", ")}; ${data.yp.missingPilots.length} pilot(s) or test(s) to launch without a linked pilot; ${data.yp.lateQuestions.length} question(s) cannot be resolved in time with the default durations.` : "", "7": data.p ? `One bar per late or critical question, margin in months (latest start date compared with the end of ${v.period}).` : "" };
   return (
     <div className="chart-pack">
       <div className="no-print">
