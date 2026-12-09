@@ -220,7 +220,8 @@ test("v04 charts: November baseline, seven charts, export agrees with the screen
   await expect(page.locator(".chart-section h2").first()).toContainText("Status of each question — 2026-11");
   // chart 1 cell for 07.01 (accreditation, renumbered D43): one status and its setting; keyboard-focusable link to the detail
   const cell = page.locator("section.map-section svg a[href='/questions/07.01?month=2026-11']");
-  await expect(cell).toContainText("Open · Accreditation");
+  await expect(cell).toContainText("Open");
+  await expect(cell).not.toContainText("Accreditation ·"); // the setting is no longer shown in the chart (D45)
   await expect(cell).not.toContainText("OPEN CONDITION");
   await cell.focus();
   await expect(cell).toBeFocused();
@@ -333,7 +334,7 @@ test("coal workspace: switch, separate counts and charts, coal register export; 
   await page.goto("/questions/21.01");
   await expect(page.locator(".retired-banner")).toContainText("Moved to the Coal workspace");
   await page.goto("/issues/09");
-  await expect(page.locator("main")).toContainText("Independent verification and accreditation equivalence");
+  await expect(page.locator("main")).toContainText("Show a non-EU verifier meets EU standards");
 });
 
 test("Commission implementing acts: list, instrument, separate dated events, linked case", async ({ page }) => {
@@ -386,12 +387,12 @@ test("proposals screen: grouped by question, validate and remove", async ({ page
   await page.click("text=open the validation screen");
   await expect(page.locator("h1")).toContainText("Proposals to validate");
   await expect(page.locator("main")).toContainText("New solution records");
-  const group = page.locator("section.proposal-group", { hasText: "Producer identification and provenance" });
+  const group = page.locator("section.proposal-group", { hasText: "Identify the producer and site behind each cargo" });
   await expect(group).toContainText("PIL-001");
   const before = await group.locator(".proposal-list li").count();
   await group.locator(".proposal-list li").first().locator("button:has-text('Validate')").click();
   await expect(page.locator(".flash.ok")).toContainText("approved");
-  const after = await page.locator("section.proposal-group", { hasText: "Producer identification and provenance" }).locator(".proposal-list li").count();
+  const after = await page.locator("section.proposal-group", { hasText: "Identify the producer and site behind each cargo" }).locator(".proposal-list li").count();
   expect(after).toBe(before - 1);
   // a reader cannot decide
   await logout(page);

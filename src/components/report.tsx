@@ -44,9 +44,9 @@ function IssueBrief({ d, v }: { d: R; v: VocabMap }) {
       <h2>What remains unproven</h2><p>{U(i.unproven)}</p>
       {d.activeQs?.length > 0 && <>
         <h2>Active questions — implementation {d.period}</h2>
-        <table><thead><tr><th>ID</th><th>Question</th><th>Status · setting</th><th>Next to check</th></tr></thead>
+        <table><thead><tr><th>ID</th><th>Question</th><th>Status</th><th>Next to check</th></tr></thead>
           <tbody>{(d.activeQs as MonthRow[]).map((q) => <tr key={q.code}><td className="code">{q.code}</td><td>{q.title}<div className="small muted">{q.criterion}</div></td>
-            <td>{(d.terms.stages as Term[]).find((x) => x.code === q.stage)?.label}{q.obs?.setting ? ` · ${q.obs.setting}` : ""}</td>
+            <td>{(d.terms.stages as Term[]).find((x) => x.code === q.stage)?.label}</td>
             <td className="small">{q.obs?.next_milestone}</td></tr>)}</tbody></table>
       </>}
 

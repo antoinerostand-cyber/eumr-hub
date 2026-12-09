@@ -110,6 +110,7 @@ npx tsx scripts/seed-update-2026-12-oies.ts --commit
 npx tsx scripts/remove-issues-2026-12.ts --commit   # issues #05 and #17 removed (D41)
 npx tsx scripts/review-2026-12-ogmp.ts --commit     # December review, OGMP reconciliation guidance (D42)
 npx tsx scripts/restructure-07-2026-12.ts --commit  # issue #07: 07.03 removed, 07.01 ↔ 07.02 swapped; #08, #09 renamed (D43)
+npx tsx scripts/retitle-questions-2026-12.ts --commit # clear question titles (D45)
 ```
 
 ## The platform is the reference (Excel is an export)

@@ -76,6 +76,8 @@ export async function prepareTestDb() {
   await removeIssues(env.owner, true);
   const { restructure07 } = await import("../../scripts/restructure-07-2026-12");
   await restructure07(env.owner, true);
+  const { retitleQuestions } = await import("../../scripts/retitle-questions-2026-12");
+  await retitleQuestions(env.owner, true);
   const { appPool } = await import("../../src/lib/db");
   await appPool().end();
   (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;

@@ -33,7 +33,7 @@ describe("v04 import and taxonomy migration", () => {
     const moved = await owner((c) => c.query(`select string_agg(code, ',' order by code) c from app.sub_issues where workspace = 'og' and taxonomy_version = 'v03' and not active`));
     expect(moved.rows[0].c).toBe("09.03,21.01,21.02,21.03,22.02");
     const added = await owner((c) => c.query(`select code, title from app.sub_issues where code in ('09.04','22.04') order by code`));
-    expect(added.rows.map((x) => x.title)).toEqual(["Independent verification and accreditation equivalence", "Decommissioned offshore wells and installations"]);
+    expect(added.rows.map((x) => x.title)).toEqual(["Show a non-EU verifier meets EU standards (Arts 8–9)", "Decommissioned offshore wells and platforms"]); // clear titles (D45)
     expect(Number((await owner((c) => c.query(`select count(*) from app.communities`))).rows[0].count)).toBe(4);
     expect((await owner((c) => c.query(`select value from app.settings where key = 'active_taxonomy'`))).rows[0].value).toBe("v03");
   });

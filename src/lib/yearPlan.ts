@@ -32,7 +32,7 @@ export function actionLabel(kind: ActionKind, route: string) {
 }
 
 export type PlanStep = {
-  code: string; title: string; parent: string; status: string; from: string; to: string; kind: ActionKind; label: string;
+  code: string; title: string; parent: string; parentTitle: string; status: string; from: string; to: string; kind: ActionKind; label: string;
   start: string; end: string; needBy: string; deadline: string; article: string; late: boolean; asap: boolean;
   route: string; pilots: string[]; missingPilot: boolean;
 };
@@ -55,7 +55,7 @@ export function planSteps(p: BackPlanning, year: number, info: Map<string, { rou
       const end = addMonths(start, STEP_MONTHS[s as keyof typeof STEP_MONTHS]);
       const kind = KIND[s];
       out.push({
-        code: r.code, title: r.title, parent: r.parent, status: r.status, from: s, to: STEP_ORDER[i + 1], kind, label: actionLabel(kind, q.route),
+        code: r.code, title: r.title, parent: r.parent, parentTitle: r.parentTitle, status: r.status, from: s, to: STEP_ORDER[i + 1], kind, label: actionLabel(kind, q.route),
         start, end, needBy: r.needBy, deadline: r.deadline.date, article: r.deadline.article, late: end > r.needBy, asap,
         route: q.route, pilots: q.pilots, missingPilot: kind === "validate" && PILOT_ROUTES.includes(q.route) && !q.pilots.length,
       });
@@ -96,11 +96,11 @@ export async function yearPlan(db: Db, period: string, year: number) {
   const codes = [...new Set(inYear.map((s) => s.code))];
   const gantt = codes.map((code) => {
     const steps = inYear.filter((s) => s.code === code);
-    return { code, title: steps[0].title, parent: steps[0].parent, status: steps[0].status, needBy: steps[0].needBy, deadline: steps[0].deadline, article: steps[0].article, asap: steps[0].asap, steps };
-  }).sort((a, b) => a.steps[0].start.localeCompare(b.steps[0].start) || a.needBy.localeCompare(b.needBy) || a.code.localeCompare(b.code));
+    return { code, title: steps[0].title, parent: steps[0].parent, parentTitle: steps[0].parentTitle, status: steps[0].status, needBy: steps[0].needBy, deadline: steps[0].deadline, article: steps[0].article, asap: steps[0].asap, steps };
+  }).sort((a, b) => a.code.localeCompare(b.code)); // grouped by issue (codes start with the issue code)
   return {
     period, year, ref: p.ref, status: p.status, quarters, gantt,
-    missingPilots: validations.filter((s) => s.missingPilot).sort((a, b) => a.start.localeCompare(b.start) || a.code.localeCompare(b.code)),
+    missingPilots: validations.filter((s) => s.missingPilot).sort((a, b) => a.start.slice(0, 4).localeCompare(b.start.slice(0, 4)) || quarterOf(a.start) - quarterOf(b.start) || a.code.localeCompare(b.code)),
     toConfirm: [...new Set(validations.filter((s) => s.route === "to_confirm").map((s) => s.code))],
     lateQuestions: [...new Set(inYear.filter((s) => s.late).map((s) => s.code))],
     noDeadline: p.counts.no_deadline,

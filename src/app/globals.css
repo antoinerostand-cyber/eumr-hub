@@ -220,6 +220,7 @@ table.planning tr td:first-child { border-left: 6px solid transparent; }
 .quarter-board .quarter h4 { margin: 10px 0 4px; font-size: 13px; }
 .step-list { margin: 0; padding-left: 16px; }
 .step-list li { margin-bottom: 6px; }
+.issue-head { font-weight: 600; color: #5b6470; margin: 6px 0 2px; }
 .chart.wide svg { max-width: 1160px; }
 /* dashboard */
 .dash-head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; justify-content: space-between; }

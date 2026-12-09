@@ -50,7 +50,7 @@ export function monthsBetween(a: string, b: string): number {
 export const periodEnd = (period: string) => iso(new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 0)));
 
 export type PlanRow = {
-  id: string; code: string; title: string; parent: string; status: string;
+  id: string; code: string; title: string; parent: string; parentTitle: string; status: string;
   deadline: { date: string; article: string; obligation: string; short: string; proposed: boolean; others: number } | null;
   needBy: string | null; remaining: number; latestStart: string | null; margin: number | null; category: PlanCategory;
 };
@@ -68,7 +68,7 @@ export async function backPlanning(db: Db, period: string) {
     const ls = byQ.get(r.id) ?? [];
     const first = ls[0];
     const remaining = remainingMonths(r.stage);
-    const base = { id: r.id, code: r.code, title: r.title, parent: r.parent, status: r.stage, remaining };
+    const base = { id: r.id, code: r.code, title: r.title, parent: r.parent, parentTitle: r.parentTitle, status: r.stage, remaining };
     if (!first) return { ...base, deadline: null, needBy: null, latestStart: null, margin: null, category: r.stage === "resolved" ? "resolved" : "no_deadline" };
     const needBy = addMonths(first.date, -MARGIN_MONTHS);
     const latestStart = addMonths(needBy, -remaining);

@@ -60,7 +60,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
             return (
               <tr key={r.code} className={CAT_CLASS[r.category]}>
                 <td className="code"><Link href={`/questions/${r.code}?month=${p.period}`}>{r.code}</Link></td>
-                <td>{r.title}</td>
+                <td>{r.title}<div className="small muted">{r.parent} · {r.parentTitle}</div></td>
                 <td><span className="badge stage" style={{ background: s.fill, color: s.text }}>{s.label}</span></td>
                 <td className="small">{r.deadline ? <><strong>{r.deadline.date}</strong> {r.deadline.article}{r.deadline.proposed && <span className="badge">proposed</span>}
                   <div className="muted">{r.deadline.obligation}</div>{r.deadline.others > 0 && <div className="muted">+{r.deadline.others} later deadline(s)</div>}</> : <span className="unknown">none linked</span>}</td>

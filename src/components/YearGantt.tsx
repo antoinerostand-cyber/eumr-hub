@@ -20,14 +20,23 @@ export function YearGantt({ y, t }: { y: YearPlan; t: { stages: Term[] } }) {
   if (!y.gantt.length) return <p className="unknown">No step falls in {y.year}.</p>;
   const fill = (c: string) => t.stages.find((s) => s.code === c)?.fill ?? "#ccc";
   const text = (c: string) => t.stages.find((s) => s.code === c)?.text ?? INK;
-  const W = 1160, L = 330, R = W - 12, H = 22, GAP = 8, TOP = 40;
+  const W = 1160, L = 400, R = W - 12, H = 22, GAP = 8, TOP = 40;
   const x0 = day(`${y.year}-01-01`), x1 = day(`${y.year + 1}-01-01`);
   const X = (s: string) => L + ((Math.min(Math.max(day(s), x0), x1) - x0) / (x1 - x0)) * (R - L);
   const months = Array.from({ length: 12 }, (_, i) => `${y.year}-${String(i + 1).padStart(2, "0")}-01`);
-  const height = TOP + y.gantt.length * (H + GAP) + 16;
+  const HEAD = 24;
+  // one header line per issue, then its questions
+  let cy = TOP;
+  const placed: ({ kind: "issue"; parent: string; title: string; top: number } | { kind: "q"; g: YearPlan["gantt"][number]; top: number })[] = [];
+  for (const g of y.gantt) {
+    const last = [...placed].reverse().find((p) => p.kind === "q") as { g: YearPlan["gantt"][number] } | undefined;
+    if (!last || last.g.parent !== g.parent) { placed.push({ kind: "issue", parent: g.parent, title: g.parentTitle, top: cy }); cy += HEAD; }
+    placed.push({ kind: "q", g, top: cy }); cy += H + GAP;
+  }
+  const height = cy + 16;
   return (
     <figure className="chart" aria-label={`Year plan ${y.year}`}>
-      <svg viewBox={`0 0 ${W} ${height}`} width="100%" role="img" aria-label={`Steps of ${y.gantt.length} questions in ${y.year}, by month`}>
+      <svg viewBox={`0 0 ${W} ${height}`} width="100%" role="img" aria-label={`Steps of ${y.gantt.length} questions in ${y.year}, by month, grouped by issue`}>
         <defs>
           <pattern id="yg-late" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke={LATE} strokeWidth="1.5" opacity="0.35" /></pattern>
         </defs>
@@ -44,13 +53,14 @@ export function YearGantt({ y, t }: { y: YearPlan; t: { stages: Term[] } }) {
             <text x={X(m) + 4} y={TOP - 4} fontSize="10" fill={INK2}>{new Date(day(m)).toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })}</text>
           </g>
         ))}
-        {y.gantt.map((g, i) => {
-          const top = TOP + i * (H + GAP);
+        {placed.map((p) => {
+          if (p.kind === "issue") return <text key={`i${p.parent}`} x="6" y={p.top + 16} fontSize="12.5" fontWeight="700" fill={INK}>{p.parent} · {p.title}</text>;
+          const { g, top } = p;
           const rb = g.needBy >= `${y.year}-01-01` && g.needBy < `${y.year + 1}-01-01` ? X(g.needBy) : null;
           return (
             <g key={g.code}>
               <a href={`/questions/${g.code}?month=${y.period}`}>
-                <text x="6" y={top + 15} fontSize="12" fill={INK}><tspan fontWeight="700">{g.code}</tspan> {g.title.length > 44 ? `${g.title.slice(0, 43)}…` : g.title}</text>
+                <text x="16" y={top + 15} fontSize="12" fill={INK}><tspan fontWeight="700">{g.code}</tspan> {g.title.length > 56 ? `${g.title.slice(0, 55)}…` : g.title}<title>{`${g.code} ${g.title}`}</title></text>
               </a>
               {g.steps.map((s) => {
                 const xs = X(s.start), xe = X(s.end), w = Math.max(2, xe - xs - 2);

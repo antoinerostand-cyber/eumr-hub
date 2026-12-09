@@ -52,8 +52,8 @@ function movementText(r: MonthRow, t: Terms) {
 
 /** Chart 1 — EUMR implementation by sub-issue: four communities, three labelled cells per issue. */
 export function ImplementationMap({ v, t, link = true }: { v: MonthView; t: Terms; link?: boolean }) {
-  const W = 1000, labelW = 232, cellW = (W - labelW - 6) / 3, rowH = 52, headH = 24;
-  const perLine = Math.floor((cellW - 12) / 5.1);
+  const W = 1000, labelW = 232, cellW = (W - labelW - 6) / 3, rowH = 66, headH = 24;
+  const perLine = Math.floor((cellW - 14) / 5.4);
   const issues: { parent: string; title: string; community: string; rows: MonthRow[] }[] = [];
   for (const r of v.rows) {
     let g = issues.find((x) => x.parent === r.parent);
@@ -83,17 +83,17 @@ export function ImplementationMap({ v, t, link = true }: { v: MonthView; t: Term
               {g.rows.map((r, n) => {
                 const st = termOf(t.stages, r.stage);
                 const x = labelW + n * cellW;
-                const title = wrap(`${r.code} ${r.title}`, perLine, 1)[0];
-                const stageLine = `${st.label}${r.obs?.setting ? ` · ${r.obs.setting}` : ""}`;
+                const title = wrap(`${r.code} ${r.title}`, perLine, 2);
                 const flags = movementText(r, t);
-                const tip = `${r.code} ${r.title}\n${st.label}${r.obs?.setting ? ` · ${r.obs.setting}` : ""}\nCompared with ${v.prevPeriod}: ${r.comparison}`;
+                const tip = `${r.code} ${r.title}\n${st.label}\nCompared with ${v.prevPeriod}: ${r.comparison}`;
                 const body = (
                   <g>
                     <title>{tip}</title>
                     <rect x={x + 2} y={top + 2} width={cellW - 4} height={rowH - 4} rx={4} fill={st.fill} />
-                    <text x={x + 9} y={top + 16} fontSize="10" fill={st.text}><tspan fontWeight={700}>{r.code}</tspan>{" " + title.slice(r.code.length).trimStart()}</text>
-                    <text x={x + 9} y={top + 30} fontSize="10" fontWeight={700} fill={st.text}>{wrap(stageLine, perLine, 1)[0]}</text>
-                    {flags && <text x={x + 9} y={top + 43} fontSize="9" fontWeight={600} fill={st.text}>{flags}</text>}
+                    <text x={x + 9} y={top + 15} fontSize="10" fill={st.text}><tspan fontWeight={700}>{r.code}</tspan>{" " + title[0].slice(r.code.length).trimStart()}</text>
+                    {title[1] && <text x={x + 9} y={top + 27} fontSize="10" fill={st.text}>{title[1]}</text>}
+                    <text x={x + 9} y={top + 42} fontSize="10" fontWeight={700} fill={st.text}>{st.label}</text>
+                    {flags && <text x={x + 9} y={top + 55} fontSize="9" fontWeight={600} fill={st.text}>{flags}</text>}
                   </g>
                 );
                 return link ? <a key={r.code} href={`/questions/${r.code}?month=${v.period}`} aria-label={tip.replace(/\n/g, ". ")}>{body}</a> : <g key={r.code}>{body}</g>;
@@ -253,10 +253,10 @@ export function MonthTable({ v, t }: { v: MonthView; t: Terms }) {
     <details className="chart-table">
       <summary className="small">Show data table ({v.rows.length} questions)</summary>
       <div className="table-wrap"><table>
-        <thead><tr><th>ID</th><th>Question</th><th>Status</th><th>Setting</th><th>Compared with {v.prevPeriod}</th><th>Next milestone</th></tr></thead>
+        <thead><tr><th>ID</th><th>Question</th><th>Status</th><th>Compared with {v.prevPeriod}</th><th>Next milestone</th></tr></thead>
         <tbody>{v.rows.map((r) => (
           <tr key={r.code}><td className="code"><Link href={`/questions/${r.code}?month=${v.period}`}>{r.code}</Link></td><td>{r.title}</td>
-            <td>{termOf(t.stages, r.stage).label}</td><td>{r.obs?.setting ?? ""}</td>
+            <td>{termOf(t.stages, r.stage).label}</td>
             <td>{r.comparison}{r.editorial ? " (editorial)" : ""}</td><td className="small">{r.obs?.next_milestone ?? ""}</td></tr>
         ))}</tbody>
       </table></div>

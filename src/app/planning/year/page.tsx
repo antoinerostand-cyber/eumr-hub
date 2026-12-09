@@ -10,6 +10,16 @@ import { YearGantt } from "@/components/YearGantt";
 
 const fmt = (s: string) => new Date(Date.parse(`${s}T00:00:00Z`)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", timeZone: "UTC" });
 
+/** Steps grouped by issue (issue code order), questions in code order. */
+function byIssue(steps: PlanStep[]) {
+  const out: { parent: string; title: string; steps: PlanStep[] }[] = [];
+  for (const st of [...steps].sort((a, b) => a.code.localeCompare(b.code))) {
+    const g = out.find((x) => x.parent === st.parent) ?? (out.push({ parent: st.parent, title: st.parentTitle, steps: [] }), out[out.length - 1]);
+    g.steps.push(st);
+  }
+  return out;
+}
+
 function StepItem({ s, period }: { s: PlanStep; period: string }) {
   return (
     <li>
@@ -61,10 +71,11 @@ export default async function YearPlanPage({ searchParams }: { searchParams: Pro
       <h2>Pilots and tests to launch in {y.year} without a linked pilot</h2>
       {y.missingPilots.length ? (
         <div className="table-wrap"><table>
-          <thead><tr><th>Quarter</th><th>ID</th><th>Question</th><th>Start</th><th>Resolve by</th><th>Validation route</th></tr></thead>
+          <thead><tr><th>Quarter</th><th>Issue</th><th>ID</th><th>Question</th><th>Start</th><th>Resolve by</th><th>Validation route</th></tr></thead>
           <tbody>{y.missingPilots.map((s) => (
             <tr key={s.code}>
               <td>Q{Math.floor((Number(s.start.slice(5, 7)) - 1) / 3) + 1}</td>
+              <td className="small">{s.parent} · {s.parentTitle}</td>
               <td className="code"><Link href={`/questions/${s.code}?month=${y.period}`}>{s.code}</Link></td>
               <td>{s.title}</td><td className="small">{s.start}</td><td className="small">{s.needBy}{s.late && <div className="warn-text">too late with default durations</div>}</td>
               <td className="small">{routeLabel(s.route)}</td>
@@ -83,7 +94,7 @@ export default async function YearPlanPage({ searchParams }: { searchParams: Pro
             {q.byKind.filter((k) => k.steps.length).map((k) => (
               <div key={k.kind}>
                 <h4>{k.label} ({k.steps.length})</h4>
-                <ul className="small step-list">{k.steps.map((s) => <StepItem key={s.code + s.from} s={s} period={y.period} />)}</ul>
+                {byIssue(k.steps).map((g) => <div key={g.parent}><div className="small issue-head">{g.parent} · {g.title}</div><ul className="small step-list">{g.steps.map((s) => <StepItem key={s.code + s.from} s={s} period={y.period} />)}</ul></div>)}
               </div>
             ))}
             {!q.launches && <p className="small muted">Nothing new to launch.</p>}
