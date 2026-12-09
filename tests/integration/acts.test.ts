@@ -57,7 +57,7 @@ describe("Commission implementing acts", () => {
 
   it("links questions and cases, with an explicit evidence state", async () => {
     const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-004"));
-    expect(a!.questions.map((q: { code: string }) => q.code)).toEqual(["07.01", "07.02", "07.03", "09.01", "09.04", "14.02", "16.02"]);
+    expect(a!.questions.map((q: { code: string }) => q.code)).toEqual(["07.01", "07.02", "09.01", "09.04", "14.02", "16.02"]);
     expect(a!.cases.map((c: { code: string; evidence_state: string; status: string }) => `${c.code}:${c.evidence_state}:${c.status}`))
       .toEqual(["CASE-001:missing_document:proposed", "CASE-003:missing_document:proposed"]);
     const ia5 = await as(U.researcher, (db) => instrumentDetail(db, "IA-005"));

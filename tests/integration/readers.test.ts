@@ -13,7 +13,7 @@ describe("Readers (read-only)", () => {
   it("reads both workspaces, the charts and the Commission acts", async () => {
     expect(await inWs(U.reader, "og", (db) => listIssues(db, {}))).toHaveLength(19);
     expect(await inWs(U.reader, "coal", (db) => listIssues(db, {}))).toHaveLength(18);
-    expect((await inWs(U.reader, "og", (db) => monthView(db, "2026-11"))).assessed).toBe(55); // 61 − 6 questions of the removed issues #05 and #17
+    expect((await inWs(U.reader, "og", (db) => monthView(db, "2026-11"))).assessed).toBe(54); // 61 − 6 questions of the removed issues #05 and #17 − 07.03 (D43)
     expect((await as(U.reader, (db) => listInstruments(db))).length).toBe(5);
   });
 

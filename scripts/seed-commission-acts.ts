@@ -99,7 +99,7 @@ export const INSTRUMENTS: Instrument[] = [
     decision_expected: "Which verification — protocol and version, accreditation body, accredited entity and scope, geography, independence, supervision of local teams — is sufficiently robust, i.e. equivalent to Articles 8 and 9, for producers outside the EU?",
     questions: [
       { code: "07.01", rationale: "Verifier competence and capacity." }, { code: "07.02", rationale: "Accreditation, independence and cross-border oversight." },
-      { code: "07.03", rationale: "Verification statement and acceptance." }, { code: "09.01", rationale: "Producer-level MRV crosswalk incl. verification." },
+      { code: "09.01", rationale: "Producer-level MRV crosswalk incl. verification." },
       { code: "09.04", rationale: "Independent verification and accreditation equivalence." }, { code: "14.02", rationale: "Validation of a specific compliance solution." },
       { code: "16.02", rationale: "Due date and transition." },
     ],

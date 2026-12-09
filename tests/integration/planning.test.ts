@@ -8,6 +8,7 @@ import { as, owner, U } from "./helpers";
 import { removeIssues } from "../../scripts/remove-issues-2026-12";
 import { runImport } from "../../src/importer/apply";
 import { WORKBOOK_V04 } from "../setup/testdb";
+import { restructure07 } from "../../scripts/restructure-07-2026-12";
 
 describe("back-planning", () => {
   it("date arithmetic and default durations", () => {
@@ -24,16 +25,16 @@ describe("back-planning", () => {
     const p = await as(U.coordinator, (db) => backPlanning(db, "2026-11"));
     const none = p.rows.filter((r) => r.category === "no_deadline").map((r) => r.code).sort();
     expect(none).toEqual(["11.01", "11.02", "11.03", "12.01", "12.02", "12.03", "13.01", "13.02", "13.03", "22.01", "22.03", "22.04"]);
-    expect(p.rows).toHaveLength(57); // issues #05 and #17 removed (D41)
-    expect(p.proposedLinks).toBe(47); // 51 + 5 from the OIES update − 9 links of the removed issues
+    expect(p.rows).toHaveLength(56); // issues #05 and #17 removed (D41); 07.03 removed (D43)
+    expect(p.proposedLinks).toBe(46); // 51 + 5 from the OIES update − 9 links of the removed issues − 1 link of 07.03 (D43)
   });
 
   it("computes resolve-by, latest start and margin from the November status", async () => {
     const p = await as(U.coordinator, (db) => backPlanning(db, "2026-11"));
     const r = (code: string) => p.rows.find((x) => x.code === code)!;
-    // 07.02 Open, Art. 28(5) due 31 Dec 2027 → resolve by 30 Jun 2027, 18 months needed → start by 31 Dec 2025: about 11 months late
-    expect(r("07.02")).toMatchObject({ status: "open", needBy: "2027-06-30", remaining: 18, latestStart: "2025-12-31", margin: -11, category: "late" });
-    expect(r("07.02").deadline).toMatchObject({ date: "2027-12-31", article: "Art. 28(5)", proposed: true });
+    // 07.01 (accreditation, renumbered D43) Open, Art. 28(5) due 31 Dec 2027 → resolve by 30 Jun 2027, 18 months needed → start by 31 Dec 2025: about 11 months late
+    expect(r("07.01")).toMatchObject({ status: "open", needBy: "2027-06-30", remaining: 18, latestStart: "2025-12-31", margin: -11, category: "late" });
+    expect(r("07.01").deadline).toMatchObject({ date: "2027-12-31", article: "Art. 28(5)", proposed: true });
     // the earliest linked deadline drives the plan: 10.01 → intensity-methodology delegated act (5 Aug 2027), not Art. 29(1)
     expect(r("10.01").deadline).toMatchObject({ date: "2027-08-05", article: "Art. 29(4)", others: 1 });
     expect(r("10.01").needBy).toBe("2027-02-05");
@@ -57,7 +58,7 @@ describe("back-planning", () => {
 
   it("deadline links are proposals: validated or removed on the proposals screen, not re-proposed after removal", async () => {
     const items = (await as(U.coordinator, (db) => listProposals(db, "og"))).items.filter((i) => i.kind === "deadline_link");
-    expect(items).toHaveLength(47);
+    expect(items).toHaveLength(46);
     const one = items.find((i) => i.questionCode === "16.03")!;
     await owner((c) => c.query("delete from app.question_deadlines where id = $1", [one.ids[0]]));
     const r = await seedQuestionDeadlines(process.env.DATABASE_OWNER_URL!, true);
@@ -92,5 +93,25 @@ describe("removed issues (#05 and #17, D41)", () => {
     expect(r.report.filter((l) => l.startsWith("added"))).toHaveLength(0);
     const q = await owner((c) => c.query(`select code, success_criterion from app.sub_issues where code in ('01.02','02.02','10.01','13.02') and taxonomy_version = 'v03' order by code`));
     expect(q.rows.map((x) => [x.code, /\(formerly (05|17)\./.test(x.success_criterion)])).toEqual([["01.02", true], ["02.02", true], ["10.01", true], ["13.02", true]]);
+  });
+});
+
+describe("issue #07 restructure (D43)", () => {
+  it("07.01 is accreditation, 07.02 verifier capacity, 07.03 is gone; #08 and #09 renamed; a re-import or a re-run changes nothing", async () => {
+    const q = async () => (await owner((c) => c.query(`select s.code, s.title, r.import_key from app.sub_issues s join app.records r on r.id = s.id
+      where s.workspace = 'og' and s.taxonomy_version = 'v03' and s.code like '07.%' order by s.code`))).rows;
+    const before = await q();
+    expect(before.map((x) => x.code)).toEqual(["07.01", "07.02"]);
+    expect(before[0].title).toMatch(/ccredit/);
+    expect(before.map((x) => x.import_key)).toEqual(["v03|07.01", "v03|07.02"]);
+    expect((await owner((c) => c.query(`select count(*)::int n from app.sub_issues where workspace = 'og' and code in ('07.03','07.04') and taxonomy_version = (case when code = '07.03' then 'v03' else 'v02' end)`))).rows[0].n).toBe(0);
+    const t = await owner((c) => c.query(`select code, title from app.issues where workspace = 'og' and code in ('08','09') order by code`));
+    expect(t.rows.map((x) => x.title)).toEqual(["Certification of alternative MRV approaches", "Technical verification equivalence"]);
+    const s = await runImport({ file: WORKBOOK_V04, commit: true, connectionString: process.env.DATABASE_OWNER_URL!, operator: "test" });
+    expect(s.errors).toBe(0);
+    expect(await q()).toEqual(before);
+    const r = await restructure07(process.env.DATABASE_OWNER_URL!, true);
+    expect(r.report.filter((l) => /^(removed|swapped|renamed|reviewed)/.test(l))).toHaveLength(0);
+    expect(await q()).toEqual(before);
   });
 });

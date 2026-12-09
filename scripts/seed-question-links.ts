@@ -31,7 +31,7 @@ export const SOLUTION_LINKS: Record<string, [string, string][]> = {
   "SOL-003": [["13.01", "MARS routes and prioritises observed emission events."], ["13.02", "MARS sets out alert follow-up with operators."],
     ["13.03", "MARS follow-up observations support closure of incidents."]],
   "SOL-004": [["07.01", "The EEMDL protocol sets verifier competence requirements."], ["07.02", "The protocol specifies independence and accreditation requirements."],
-    ["07.03", "The protocol specifies how a verification statement is issued."], ["09.01", "A verification and reporting protocol for the MRV crosswalk."],
+    ["09.01", "A verification and reporting protocol for the MRV crosswalk."],
     ["09.04", "Protocol for independent verification, to compare with Arts 8–9."]],
   "SOL-005": [["01.02", "Documentary traceability design for a commingled chain."], ["02.01", "Defines the documents and fields carried along the chain."],
     ["03.01", "Documentary chain of custody linked to title."]],

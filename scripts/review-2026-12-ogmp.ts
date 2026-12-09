@@ -41,7 +41,6 @@ const SOL = {
 const NEW_LINKS: [string, string, string][] = [
   ["06.01", "partial", "Level 4 inventory method: materiality (at least 70% of emissions at Level 4) and measurement-based source quantification."],
   ["09.04", "partial", "Level 5 Verification Guidance: technical checklist for third-party verifiers; accreditation and competence excluded."],
-  ["07.03", "partial", "Level 5 Verification Guidance: binary verification outcome and statement wording under limited or reasonable assurance."],
 ];
 
 type Review = { code: string; readiness: string; setting: string; observed: string; next: string; note: string; src: string[]; event: string };

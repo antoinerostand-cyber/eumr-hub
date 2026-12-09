@@ -75,13 +75,20 @@ function same(dbv: unknown, planned: unknown): boolean {
 }
 
 /**
- * Drop the issues removed by decision (app.removed_issues, oil & gas keys) and every planned row that refers to them,
+ * Drop the issues and questions removed by decision (app.removed_issues, app.removed_questions; oil & gas keys) and every
+ * planned row that refers to them,
  * directly or through another dropped row (questions, observations, links, lineage).
  */
 async function withoutRemovedIssues(c: Client, plan: Planned[], log: LogEntry[]): Promise<Planned[]> {
   const removed = new Set((await c.query<{ code: string }>("select code from app.removed_issues where workspace = 'og'")).rows.map((r) => r.code));
-  if (!removed.size) return plan;
-  const dropped = new Set(plan.filter((p) => p.type === "issues" && removed.has(p.key)).map((p) => `issues|${p.key}`));
+  // removed questions: v03 key "v03|<code>"; legacy v02 questions that only map to them keep their bare code as key
+  const rq = (await c.query<{ code: string; legacy_codes: string[] }>("select code, legacy_codes from app.removed_questions where workspace = 'og'")).rows;
+  const removedQ = new Set(rq.flatMap((r) => [`v03|${r.code}`, ...r.legacy_codes]));
+  if (!removed.size && !removedQ.size) return plan;
+  const dropped = new Set([
+    ...plan.filter((p) => p.type === "issues" && removed.has(p.key)).map((p) => `issues|${p.key}`),
+    ...plan.filter((p) => p.type === "sub_issues" && removedQ.has(p.key)).map((p) => `sub_issues|${p.key}`),
+  ]);
   if (!dropped.size) return plan;
   for (let changed = true; changed;) {
     changed = false;
@@ -92,7 +99,7 @@ async function withoutRemovedIssues(c: Client, plan: Planned[], log: LogEntry[])
   }
   // organisations list their issue IDs as text: the removed codes are dropped from it
   for (const p of plan) if (p.type === "organisations" && typeof p.values.issue_ids_raw === "string") p.values.issue_ids_raw = stripIssueCodes(p.values.issue_ids_raw, removed);
-  log.push({ severity: "info", code: "removed_issue_skipped", message: `${dropped.size} workbook rows belong to removed issues (${[...removed].sort().join(", ")}) and were skipped` });
+  log.push({ severity: "info", code: "removed_issue_skipped", message: `${dropped.size} workbook rows belong to removed issues or questions (${[...removed, ...rq.map((r) => r.code)].sort().join(", ")}) and were skipped` });
   return plan.filter((p) => !dropped.has(`${p.type}|${p.key}`));
 }
 

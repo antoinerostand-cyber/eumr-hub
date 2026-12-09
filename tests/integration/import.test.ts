@@ -13,9 +13,9 @@ describe("workbook import (actual data)", () => {
   it("reproduces the baseline counts", async () => {
     // 22 issues in the workbook; #05 and #17 removed by the owner on 7 Dec 2026 (D41), with their 3 + 3 questions in v02 and v03
     expect(await count("issues")).toBe(20);
-    // v03 = 66 imported questions + 2 replacement questions added when coal-specific ones moved to the coal workspace, − 6 removed
+    // v03 = 66 imported questions + 2 replacement questions added when coal-specific ones moved to the coal workspace, − 6 removed, − 07.03 (and its legacy 07.04) removed (D43)
     const ver = await owner((c) => c.query(`select taxonomy_version v, count(*)::int n, count(*) filter (where active)::int a from app.sub_issues where workspace = 'og' group by 1 order by 1`));
-    expect(ver.rows).toEqual([{ v: "v02", n: 63, a: 63 }, { v: "v03", n: 62, a: 57 }]);
+    expect(ver.rows).toEqual([{ v: "v02", n: 62, a: 62 }, { v: "v03", n: 61, a: 56 }]);
     expect(Number((await owner((c) => c.query(`select count(*) from app.communities`))).rows[0].count)).toBe(4);
     expect(Number((await owner((c) => c.query(`select count(*) from app.stakeholder_assignments a join app.issues i on i.id = a.issue_id where i.workspace = 'og'`))).rows[0].count)).toBe(100); // 5 roles × 20 issues
     expect(await count("organisations")).toBe(22);
@@ -63,7 +63,7 @@ describe("workbook import (actual data)", () => {
       const expected = splitList(String(row.values["Source IDs"])).sort().join(",");
       expect(got[String(row.values["Issue ID"])]).toBe(expected);
     }
-    const pairs = wb.sheets.get("Sub Issues")!.rows.filter((r) => !removed(r.values["Sub-issue ID"])).reduce((a, r) => a + new Set(splitList(String(r.values["Source IDs (context)"]))).size, 0);
+    const pairs = wb.sheets.get("Sub Issues")!.rows.filter((r) => !removed(r.values["Sub-issue ID"]) && String(r.values["Sub-issue ID"]) !== "07.04") /* legacy 07.04 removed with 07.03 (D43) */.reduce((a, r) => a + new Set(splitList(String(r.values["Source IDs (context)"]))).size, 0);
     const legacyLinks = await owner((c) => c.query(`select count(*)::int n from app.sub_issue_sources l join app.sub_issues s on s.id = l.sub_issue_id where s.taxonomy_version = 'v02'`));
     expect(legacyLinks.rows[0].n).toBe(pairs);
   });

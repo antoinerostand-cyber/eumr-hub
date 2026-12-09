@@ -38,6 +38,28 @@ const BY_ISSUE: [string, string][] = [
   ["requirement_issue_links", "issue_id"], ["solution_issue_links", "issue_id"], ["stakeholder_assignments", "issue_id"],
 ];
 
+/**
+ * Delete questions and issues with every row that points to them; the record envelopes are kept, archived, because the
+ * revision history is append-only. Shared by the removal scripts.
+ */
+export async function purge(c: Client, questions: string[], issues: string[], report: string[]) {
+  const gone: string[] = [];
+  const del = async (table: string, col: string, ids: string[]) => {
+    if (!ids.length) return;
+    const r = await c.query<{ id: string }>(`delete from app.${table} where ${col} = any($1::uuid[]) returning id`, [ids]);
+    if (r.rowCount) report.push(`deleted ${String(r.rowCount).padStart(3)} ${table}`);
+    gone.push(...r.rows.map((x) => x.id));
+  };
+  // organisations attached to a stakeholder assignment of these issues/questions
+  const assignments = (await c.query<{ id: string }>("select id from app.stakeholder_assignments where issue_id = any($1::uuid[]) or sub_issue_id = any($2::uuid[])", [issues, questions])).rows.map((r) => r.id);
+  await del("stakeholder_assignment_organisations", "assignment_id", assignments);
+  for (const [t, col] of BY_QUESTION) await del(t, col, questions);
+  for (const [t, col] of BY_ISSUE) await del(t, col, issues);
+  await del("sub_issues", "id", questions);
+  await del("issues", "id", issues);
+  if (gone.length) await c.query("update app.records set archived = true where id = any($1::uuid[])", [gone]);
+}
+
 export async function removeIssues(connectionString: string, commit: boolean) {
   const c = new Client({ connectionString });
   await c.connect();
@@ -48,21 +70,7 @@ export async function removeIssues(connectionString: string, commit: boolean) {
     const removed = (await c.query<{ code: string }>("select code from app.removed_issues where workspace = 'og' order by code")).rows.map((r) => r.code);
     const issues = (await c.query<{ id: string }>("select id from app.issues where workspace = 'og' and code = any($1)", [removed])).rows.map((r) => r.id);
     const questions = (await c.query<{ id: string }>("select id from app.sub_issues where parent_issue_id = any($1::uuid[])", [issues])).rows.map((r) => r.id);
-    const gone: string[] = [];
-    const del = async (table: string, col: string, ids: string[]) => {
-      if (!ids.length) return;
-      const r = await c.query<{ id: string }>(`delete from app.${table} where ${col} = any($1::uuid[]) returning id`, [ids]);
-      if (r.rowCount) report.push(`deleted ${String(r.rowCount).padStart(3)} ${table}`);
-      gone.push(...r.rows.map((x) => x.id));
-    };
-    // organisations attached to a stakeholder assignment of these issues/questions
-    const assignments = (await c.query<{ id: string }>("select id from app.stakeholder_assignments where issue_id = any($1::uuid[]) or sub_issue_id = any($2::uuid[])", [issues, questions])).rows.map((r) => r.id);
-    await del("stakeholder_assignment_organisations", "assignment_id", assignments);
-    for (const [t, col] of BY_QUESTION) await del(t, col, questions);
-    for (const [t, col] of BY_ISSUE) await del(t, col, issues);
-    await del("sub_issues", "id", questions);
-    await del("issues", "id", issues);
-    if (gone.length) await c.query("update app.records set archived = true where id = any($1::uuid[])", [gone]);
+    await purge(c, questions, issues, report);
     // organisations list their issue IDs as text
     const set = new Set(removed);
     for (const o of (await c.query<{ id: string; issue_ids_raw: string }>("select id, issue_ids_raw from app.organisations where workspace = 'og' and issue_ids_raw is not null")).rows) {
