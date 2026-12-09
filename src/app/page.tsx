@@ -8,7 +8,9 @@ import { monthStory, monthView, resolveMonth, stageTerms } from "@/lib/monthly";
 import { backPlanning, planningStory } from "@/lib/planning";
 import { listProposals } from "@/lib/proposals";
 import { ImplementationMap } from "@/components/monthCharts";
-import { DeadlineTimeline, LateList, PLAN_COLOUR } from "@/components/planningCharts";
+import { DeadlineTimeline, PLAN_COLOUR } from "@/components/planningCharts";
+import { YearGantt } from "@/components/YearGantt";
+import { defaultYear, yearPlan } from "@/lib/yearPlan";
 import { MonthPicker } from "@/components/MonthPicker";
 
 /**
@@ -19,13 +21,14 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
   const user = await requireUser();
   const sp = await searchParams;
   const ws = await requestWorkspace();
-  const { d, v, m, mv, p, terms, wsRow, pending } = await withUser(user.id, async (db) => {
+  const { d, v, m, mv, p, yp, terms, wsRow, pending } = await withUser(user.id, async (db) => {
     const m = await resolveMonth(db, sp.month, user.roles);
     const wsRow = (await db.query<{ name: string; briefing: { topic: string; text: string }[] | null }>("select name, briefing from app.workspaces where key = app.current_ws()")).rows[0];
     const pr = await listProposals(db, ws);
     return {
       d: await dashboard(db), v: await loadVocab(db), m, terms: await stageTerms(db), wsRow,
       mv: m.period ? await monthView(db, m.period) : null, p: m.period ? await backPlanning(db, m.period) : null,
+      yp: m.period ? await yearPlan(db, m.period, defaultYear(m.period)) : null,
       pending: pr.items.length + pr.newSolutions.length,
     };
   });
@@ -66,8 +69,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<Rec
           </section>
 
           <section className="dash-section">
-            <div className="dash-title"><h2>3 · Late and critical questions</h2><Link className="small" href={`/planning?month=${mv.period}&show=late`}>Details and Excel export →</Link></div>
-            <LateList p={p} t={terms} />
+            <div className="dash-title"><h2>3 · Steps by month — {yp!.year}</h2><Link className="small" href={`/planning/year?month=${mv.period}&year=${yp!.year}`}>Year plan: what to launch each quarter →</Link></div>
+            <YearGantt y={yp!} t={terms} />
           </section>
         </>
       ) : <p className="unknown">No review month is available to you yet.</p>}

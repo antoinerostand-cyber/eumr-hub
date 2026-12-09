@@ -38,8 +38,8 @@ test("dashboard: key figures, status map, deadline timeline and late list for th
   await expect(page.locator(".story").first()).toContainText("54 of 56 questions reviewed (2 not assessed). 0 resolved, 4 partially resolved, 12 under validation, 36 with candidate solutions and 2 open.");
   await expect(page.locator("h2").nth(1)).toContainText("2 · Deadlines and back-planning");
   await expect(page.locator("figure[aria-label='Deadline timeline']")).toContainText("Commission implementing acts");
-  await expect(page.locator("h2").nth(2)).toContainText("3 · Late and critical questions");
-  await expect(page.locator("figure[aria-label='Late and critical questions']")).toContainText("07.01");
+  await expect(page.locator("h2").nth(2)).toContainText("3 · Steps by month — 2027");
+  await expect(page.locator("figure[aria-label='Year plan 2027'] svg[role=img]")).toContainText("07.01");
   await expect(page.locator("main")).not.toContainText("27 Nov baseline");
   await expect(page.locator(".counts")).toContainText("19 issues");
   await expect(page.locator(".counts")).toContainText("95 role mappings"); // 110 minus the 5 of #21 (now in coal) and the 10 of the removed #05 and #17

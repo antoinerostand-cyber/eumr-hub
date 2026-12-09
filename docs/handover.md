@@ -27,6 +27,7 @@ Tests: `npm test` → **98 passed**; `npm run test:e2e` → **16 passed**.
 | Issue #07 restructure (migration 023, D43) | `npx tsx scripts/restructure-07-2026-12.ts --commit`: deletes 07.03 (and legacy 07.04), swaps 07.01 ↔ 07.02 (accreditation first), renames #08 and #09, records draft December reviews of 07.01 and 07.02 if December is a draft. Idempotent. Oil & gas now 19 issues / 56 questions |
 | Year plan (migration 024, D44) | Page *Year plan* (`/planning/year?month=2026-11&year=2027`): steps to launch per quarter, pilots missing, step Gantt, Excel export. Set each question's *Validation route* in Edit question; until then it is planned as a pilot or test "to confirm". With November 2026: 16 steps to launch in Q1 2027, 2 in Q2, 14 in Q3, 4 in Q4; 14 pilots missing |
 | Clear question titles (D45) | `npx tsx scripts/retitle-questions-2026-12.ts --commit`: 55 oil & gas question titles replaced by plain-language titles (16.02 unchanged). Idempotent. Status map without the setting line |
+| Coal titles, dashboard Gantt (D46) | Same script also retitles the 54 coal questions. Dashboard section 3 = Steps by month of the year plan |
 | Not done (owner decision: focus on implementing acts) | Interview source, UNEP/OGMP indicators, verifier profiles, M/624, NPL, pathway comparison, MiQ–OGMP question, Network of Competent Authorities, re-rating proposals |
 
 Tests: `npm test` → 8 files, **98 passed**; `npm run test:e2e` → **16 passed**. Screenshots: `docs/screenshots/acts-*.png`.
