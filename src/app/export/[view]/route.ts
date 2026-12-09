@@ -6,6 +6,7 @@ import { listActions, listEvidence, listIssues, listOrganisations, listPrecedent
 import { label, labels, loadVocab, type VocabMap } from "@/lib/vocab";
 import { monthView, resolveMonth, stageTerms } from "@/lib/monthly";
 import { backPlanning, CATEGORIES, MARGIN_MONTHS, STEP_MONTHS } from "@/lib/planning";
+import { defaultYear, routeLabel, yearPlan } from "@/lib/yearPlan";
 
 type Out = { headers: string[]; rows: unknown[][] };
 type Builder = (db: Db, f: Record<string, string>, v: VocabMap) => Promise<Out>;
@@ -13,6 +14,7 @@ type Builder = (db: Db, f: Record<string, string>, v: VocabMap) => Promise<Out>;
 const VIEWS: Record<string, Builder> = {
   month: async () => ({ headers: [], rows: [] }), // handled by the shared monthly calculation below
   planning: async () => ({ headers: [], rows: [] }), // idem
+  "year-plan": async () => ({ headers: [], rows: [] }), // idem
   issues: async (db, f) => {
     const rows = await listIssues(db, f);
     return {
@@ -94,6 +96,25 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ view
           `Period ${mv.period}${mv.status === "draft" ? " (DRAFT)" : ""}; compared with ${mv.prevPeriod}${mv.prevStatus ? "" : " (no review on record)"}. Coverage: ${mv.assessed}/${mv.total} questions reviewed.`,
           `Status: ${t.stages.map((s) => `${s.label} ${mv.stageCounts[s.code] ?? 0}`).join(" · ")}`,
           `Movement: ${Object.entries(mv.comparisons).map(([k, n]) => `${k} ${n}`).join(" · ")}`,
+        ],
+      };
+    }
+    if (view === "year-plan") {
+      const m = await resolveMonth(db, f.month, user.roles);
+      if (!m.period) return { headers: ["No review month available"], rows: [], preamble: [] as string[] };
+      const year = /^20\d\d$/.test(f.year ?? "") ? Number(f.year) : defaultYear(m.period);
+      const y = await yearPlan(db, m.period, year);
+      const t = await stageTerms(db);
+      const sl = (c: string) => t.stages.find((x) => x.code === c)?.label ?? c;
+      await db.query("select app.log_event('export', 'year-plan', null, jsonb_build_object('period', $1::text, 'year', $2::int, 'rows', $3::int))", [y.period, y.year, y.steps.length]);
+      const q = (d: string) => (d.startsWith(`${y.year}-`) ? `Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}` : d < `${y.year}-` ? `before ${y.year}` : `after ${y.year}`);
+      return {
+        headers: ["Quarter of start", "Question ID", "Issue ID", "Question", `Status ${y.period}`, "Action", "From", "To", "Start", "End", "Resolve by", "Deadline", "Article", "Ends after resolve-by", "Validation route", "Linked pilots", "No pilot linked"],
+        rows: [...y.steps].sort((a, b) => a.start.localeCompare(b.start) || a.code.localeCompare(b.code)).map((s) => [q(s.start), s.code, s.parent, s.title, sl(s.status), s.label, sl(s.from), sl(s.to), s.start, s.end, s.needBy, s.deadline, s.article,
+          s.late ? "yes" : "", s.kind === "validate" ? routeLabel(s.route) : "", s.pilots.join(", "), s.missingPilot ? "yes" : ""]),
+        preamble: [
+          `Year plan ${y.year} from the review month ${y.period}${y.status === "draft" ? " (DRAFT)" : ""}. Steps to launch: ${y.quarters.map((x) => `${x.label} ${x.launches}`).join(" · ")}. Pilots missing: ${y.missingPilots.length}. Cannot be resolved in time: ${y.lateQuestions.length}.`,
+          `Default step durations (months): ${Object.entries(STEP_MONTHS).map(([s, n]) => `${sl(s)} ${n}`).join(", ")}; resolve by = deadline − ${MARGIN_MONTHS} months. Late questions planned as early as possible.`,
         ],
       };
     }

@@ -428,3 +428,21 @@ test("back-planning: critical list with deadlines and margins, export", async ({
   const res = await page.request.get("/export/planning?month=2026-11&format=xlsx");
   expect(res.status()).toBe(200);
 });
+
+test("year plan: what to launch each quarter of 2027, missing pilots, step Gantt, export", async ({ page }) => {
+  await login(page, "coordinator@example.org");
+  await page.click("nav >> text=Year plan");
+  await page.goto("/planning/year?month=2026-11");
+  await expect(page.locator("h1")).toContainText("Year plan 2027");
+  await expect(page.locator(".plan-cards")).toContainText("Pilots missing");
+  const q1 = page.locator("section.quarter[aria-label='Q1 2027']");
+  await expect(q1).toContainText("16 to launch");
+  await expect(q1).toContainText("Find a solution (2)");
+  await expect(q1.locator("li", { hasText: "07.02" })).toContainText("no pilot linked");
+  await expect(page.locator("figure[aria-label='Year plan 2027'] svg[role=img]")).toContainText("Pilot/test");
+  await page.screenshot({ path: "docs/screenshots/year-plan-2027.png", fullPage: true });
+  const res = await page.request.get("/export/year-plan?month=2026-11&year=2027&format=csv");
+  const csv = await res.text();
+  expect(csv).toContain("Year plan 2027 from the review month 2026-11");
+  expect(csv).toMatch(/Q1,07\.02,07,/);
+});

@@ -4,6 +4,7 @@
  */
 import type { VocabMap } from "./vocab";
 import { isValid } from "./vocab";
+import { ROUTES } from "./routes";
 
 export type FieldKind = "text" | "textarea" | "ordinal" | "vocab" | "vocabMulti" | "date" | "bool" | "select" | "url" | "list" | "community" | "issue";
 export type Field = {
@@ -75,6 +76,7 @@ export const ENTITIES: Record<string, EntitySpec> = {
       A("source_urls", "Review source URLs (one per line)"),
       A("potential_contributors", "Potential contributors (text; not confirmed participation)"),
       { name: "review_date", label: "Review date", kind: "date" },
+      { name: "validation_route", label: "Validation route (how it moves from Candidate solutions to Under validation)", kind: "select", options: ROUTES, help: "Used by the year plan. A pilot or test is flagged when no pilot is linked." },
     ],
   },
   // historical (v02) question, kept for history and old links

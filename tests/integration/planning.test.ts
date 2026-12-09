@@ -115,3 +115,27 @@ describe("issue #07 restructure (D43)", () => {
     expect(await q()).toEqual(before);
   });
 });
+
+describe("year plan (D44)", () => {
+  it("cuts the November back-planning into steps to launch per quarter of 2027, and lists missing pilots", async () => {
+    const { yearPlan, defaultYear } = await import("../../src/lib/yearPlan");
+    expect(defaultYear("2026-11")).toBe(2027);
+    expect(defaultYear("2027-03")).toBe(2027);
+    const y = await as(U.coordinator, (db) => yearPlan(db, "2026-11", 2027));
+    expect(y.quarters.map((q) => q.launches)).toEqual([16, 2, 14, 4]);
+    const q1 = y.quarters[0].byKind;
+    expect(q1.find((k) => k.kind === "find_solution")!.steps.map((s) => s.code)).toEqual(["07.01", "09.04"]);
+    expect(q1.find((k) => k.kind === "validate")!.steps).toHaveLength(12);
+    // late questions start as early as possible (1 Jan 2027) and are flagged; on-time ones end on their resolve-by date
+    const s0701 = y.steps.filter((s) => s.code === "07.01");
+    expect(s0701.map((s) => [s.kind, s.start, s.late])).toEqual([["find_solution", "2027-01-01", false], ["validate", "2027-04-01", true], ["demonstrate", "2027-10-01", true]]);
+    expect(y.missingPilots).toHaveLength(14);
+    expect(y.toConfirm).toHaveLength(14);
+    // a question validated by a Commission act leaves the missing-pilot list
+    await as(U.coordinator, (db) => db.query(`update app.sub_issues set validation_route = 'commission_act' where code = '10.01' and taxonomy_version = 'v03' and workspace = 'og'`));
+    const y2 = await as(U.coordinator, (db) => yearPlan(db, "2026-11", 2027));
+    expect(y2.missingPilots.map((s) => s.code)).not.toContain("10.01");
+    expect(y2.steps.find((s) => s.code === "10.01" && s.kind === "validate")!.label).toBe("Obtain the Commission act");
+    await as(U.coordinator, (db) => db.query(`update app.sub_issues set validation_route = 'to_confirm' where code = '10.01' and taxonomy_version = 'v03' and workspace = 'og'`));
+  });
+});

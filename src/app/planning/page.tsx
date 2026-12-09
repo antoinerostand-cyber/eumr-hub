@@ -42,6 +42,7 @@ export default async function PlanningPage({ searchParams }: { searchParams: Pro
         {show ? <Link href={q("")}>Show the critical list (late and critical path)</Link> : <>Showing late and critical-path questions. </>}
         {" · "}<Link href={q("&show=on_track")}>on track</Link>{" · "}<Link href={q("&show=no_deadline")}>no deadline</Link>
         {" · "}<a href={`/export/planning?month=${p.period}&format=xlsx`}>Excel export (all questions)</a>
+        {" · "}<Link href={`/planning/year?month=${p.period}`}><strong>Year plan: what to launch each quarter</strong></Link>
       </p>
       {p.proposedLinks > 0 && <p className="small warn-text">{p.proposedLinks} question–deadline link(s) are still proposals, marked “proposed” below.
         Validate or remove them on the <Link href="/review/proposals?type=deadline_link">proposals screen</Link>.</p>}

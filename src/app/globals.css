@@ -215,6 +215,11 @@ table.deadlines tr.past td { opacity: .6; }
 table.planning tr td:first-child { border-left: 6px solid transparent; }
 .warn-text { color: #8a4b00; }
 @media print { .plan-cards .card, table.planning tr td:first-child { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.quarter-board { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); align-items: start; }
+.quarter-board .quarter h3 { margin-top: 0; }
+.quarter-board .quarter h4 { margin: 10px 0 4px; font-size: 13px; }
+.step-list { margin: 0; padding-left: 16px; }
+.step-list li { margin-bottom: 6px; }
 .chart.wide svg { max-width: 1160px; }
 /* dashboard */
 .dash-head { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-end; justify-content: space-between; }
