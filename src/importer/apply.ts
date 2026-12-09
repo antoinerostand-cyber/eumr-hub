@@ -49,6 +49,9 @@ async function loadVocab(c: Client): Promise<Vocab> {
   return { mappings };
 }
 
+/** Source links whose only content is a free note: when the pair already exists, the platform note wins. */
+const LINK_TYPES = new Set(["issue_sources", "sub_issue_sources", "solution_sources"]);
+
 /** Natural keys used to recognise records created in the platform (no import key yet). */
 const NATURAL_KEYS: Record<string, string[]> = {
   communities: ["code"], issues: ["code"], sub_issues: ["taxonomy_version", "code"], sources: ["workspace", "code"], solutions: ["code"],
@@ -175,7 +178,7 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
           const found = await c.query<{ id: string }>(
             `select t.id from app.${ident(p.type)} t join app.records r on r.id = t.id where ${nk.map((k, i) => `t.${ident(k)} = $${i + 1}`).join(" and ")}
              ${p.type === "observations" ? "and t.is_current" : ""}${p.type === "sub_issues" ? " and t.active" : ""}
-             and (r.import_key is null or r.import_key like 'links|%' or r.import_key like 'acts|%')
+             and (r.import_key is null or r.import_key like 'links|%' or r.import_key like 'acts|%' or r.import_key like 'dec2026|%')
              order by (r.import_key is null) desc limit 1`, nk.map((k) => nkVals[k]));
           if (found.rowCount) {
             const id = found.rows[0].id;
@@ -183,6 +186,8 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
             await c.query("update app.records set import_key = $2 where id = $1 and import_key is null", [id, p.key]);
             prior = { record_type: p.type, import_key: p.key, id, import_hash: "", locally_modified: true };
             ids.set(`${p.type}|${p.key}`, id);
+            // a link already made on the platform: the pair is the whole fact; its platform note is kept, no conflict
+            if (LINK_TYPES.has(p.type)) { stats.unchanged++; continue; }
           }
         }
         // identical content already in the database (e.g. re-importing an app export): nothing to do

@@ -20,7 +20,7 @@ describe("Commission implementing acts", () => {
   it("records consultation/adoption/OJ as separate events, with planned and provisional dates labelled", async () => {
     const a = await as(U.researcher, (db) => instrumentDetail(db, "IA-002"));
     expect(a!.events.map((e: { event_kind: string; date_status: string }) => `${e.event_kind}:${e.date_status}`))
-      .toEqual(["agreement:actual", "other:actual", "other:actual", "parliament_position:actual", "council_adoption:provisional", "oj_publication:planned"]);
+      .toEqual(["agreement:actual", "other:actual", "other:actual", "parliament_position:actual", "other:actual", "other:actual", "council_adoption:provisional", "oj_publication:planned"]);
   });
 
   it("records the deadlines of the agreed text, with previous dates only where the text states them", async () => {
