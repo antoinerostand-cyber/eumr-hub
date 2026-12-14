@@ -178,7 +178,7 @@ export async function runImport(opts: { file: string; commit: boolean; connectio
           const found = await c.query<{ id: string }>(
             `select t.id from app.${ident(p.type)} t join app.records r on r.id = t.id where ${nk.map((k, i) => `t.${ident(k)} = $${i + 1}`).join(" and ")}
              ${p.type === "observations" ? "and t.is_current" : ""}${p.type === "sub_issues" ? " and t.active" : ""}
-             and (r.import_key is null or r.import_key like 'links|%' or r.import_key like 'acts|%' or r.import_key like 'dec2026|%')
+             and (r.import_key is null or r.import_key like 'links|%' or r.import_key like 'acts|%' or r.import_key like 'dec2026|%' or r.import_key like 'ind2026|%')
              order by (r.import_key is null) desc limit 1`, nk.map((k) => nkVals[k]));
           if (found.rowCount) {
             const id = found.rows[0].id;
