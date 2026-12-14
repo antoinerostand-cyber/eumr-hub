@@ -8,6 +8,7 @@
  *  4. new titles for issues #08, #09, #13, #14 and 17 questions (records marked edited on the platform);
  *  5. 13.01 and 13.02 change meaning: the alert-handling evidence of D51 (Sensirion/TotalEnergies) moves to 13.03 and the
  *     D51 December review of 13.02 is withdrawn (13.02 shows its November status again);
+ *     the Cheniere / ERM CVS evidence (D51) of the removed 09.04 moves to the new 09.03 (Submitted link);
  *  6. 10.01 linked (approved) to the Art. 29(4) delegated act on the intensity methodology (due 5 Aug 2027);
  *  7. December 2026 (draft) statuses set by the owner: 06.01 and 11.01 Partially resolved; 06.02, 11.02 and 12.02 Under
  *     validation; the new 07.01 and 09.03 Open. An existing December review is completed, not replaced.
@@ -70,6 +71,7 @@ export const STATUSES: [string, string, string][] = [
   ["09.03", "open", "Accreditation criteria for non-European NABs"],
 ];
 const SENSIRION_KEY = "ind2026|source|og|sensirion-totalenergies-scaling";
+const CLEAN_KEY = "ind2026|source|og|clean-annual-report-2026-27";
 
 export async function restructure20261214(connectionString: string, commit: boolean, december = "2026-12", check?: (c: Client) => Promise<void>) {
   const c = new Client({ connectionString });
@@ -194,6 +196,26 @@ export async function restructure20261214(connectionString: string, commit: bool
       }
     }
 
+    // 5b. Cheniere / ERM CVS evidence (D51, was on the removed 09.04) → new 09.03 (owner decision)
+    const clean = (await c.query<{ id: string; code: string }>("select s.id, s.code from app.sources s join app.records r on r.id = s.id where r.import_key = $1", [CLEAN_KEY])).rows[0];
+    const q0903 = await q("09.03");
+    if (clean && q0903) {
+      const key = "d52|link|og|09.03|clean-annual-report-2026-27";
+      if (!(await c.query("select 1 from app.records where import_key = $1", [key])).rowCount && !(await c.query("select 1 from app.sub_issue_sources where sub_issue_id = $1 and source_id = $2", [q0903.id, clean.id])).rowCount) {
+        const id = await record("sub_issue_sources", key, "submitted");
+        await c.query("insert into app.sub_issue_sources(id, sub_issue_id, source_id, context) values ($1,$2,$3,$4)", [id, q0903.id, clean.id,
+          `Proposed link (${DECIDED}), to validate: named non-EU verification — ERM CVS limited assurance (ISAE 3000) on Cheniere's Level 5 inventory, technical validation by UT Austin; the operator names limited verification expertise and standards. Moved from 09.04 (removed, D52).`]);
+        report.push(`linked  09.03 ← ${clean.code} (Cheniere / ERM CVS, moved from 09.04)`);
+      }
+      // a 09.03 review recorded by an earlier run gets the evidence once
+      const o = (await c.query<{ id: string; observed_milestone: string | null }>("select id, observed_milestone from app.observations where period = $1 and sub_issue_id = $2 and is_current", [december, q0903.id])).rows[0];
+      if (o && !(o.observed_milestone ?? "").includes("ERM CVS")) {
+        await c.query("update app.observations set observed_milestone = $2 where id = $1", [o.id,
+          `${o.observed_milestone ? `${o.observed_milestone}\n` : ""}${MARKER} First evidence (${clean.code}): ERM CVS limited assurance (ISAE 3000) on Cheniere's Level 5 inventory — a non-EU verifier at work; accreditation criteria for non-European NABs not yet established.`]);
+        report.push(`completed ${december} review of 09.03 (Cheniere / ERM CVS evidence)`);
+      }
+    }
+
     // 6. 10.01 → Art. 29(4) delegated act (approved: owner decision)
     const q1001 = await q("10.01");
     const d294 = (await c.query<{ id: string }>("select d.id from app.instrument_deadlines d join app.records r on r.id = d.id where r.import_key = 'acts|reg-2024-1787|deadline|Art. 29(4)'")).rows[0];
@@ -233,7 +255,8 @@ export async function restructure20261214(connectionString: string, commit: bool
       const id = await record("observations", null);
       await c.query(`insert into app.observations(id, period, sub_issue_id, workspace, readiness, setting, observed_milestone, change_kind, review_date, movement_note)
         values ($1,$2,$3,'og',$4,$5,$6,'editorial',$7,$8)`, [id, december, qq.id, readiness, setting,
-        newQ.has(code) ? `${MARKER} New question.` : `${MARKER} Status set in the taxonomy review.`, DECIDED,
+        code === "09.03" && clean ? `${MARKER} New question. First evidence (${clean.code}): ERM CVS limited assurance (ISAE 3000) on Cheniere's Level 5 inventory — a non-EU verifier at work; accreditation criteria for non-European NABs not yet established.`
+          : newQ.has(code) ? `${MARKER} New question.` : `${MARKER} Status set in the taxonomy review.`, DECIDED,
         `${MARKER} ${newQ.has(code) ? `New question, starts ${readiness}` : `${prev ?? "not assessed"} → ${readiness}`} (${WHO}).`]);
       report.push(`set     ${code} → ${readiness} (${december} review created${prev ? `, was ${prev}` : ""})`);
     }

@@ -34,6 +34,11 @@ describe("taxonomy review of 14 Dec 2026 (D52)", () => {
       const dl = await c.query(`select r.review_status from app.question_deadlines l join app.records r on r.id = l.id join app.sub_issues s on s.id = l.sub_issue_id
         join app.instrument_deadlines d on d.id = l.deadline_id where s.code = '10.01' and s.workspace = 'og' and d.article = 'Art. 29(4)'`);
       expect(dl.rows.map((x) => x.review_status)).toContain("approved_workspace");
+      // Cheniere evidence follows to 09.03 when the D51 source is present
+      const cleanSrc = await c.query(`select 1 from app.records where import_key = 'ind2026|source|og|clean-annual-report-2026-27'`);
+      const l0903 = await c.query(`select 1 from app.sub_issue_sources l join app.sub_issues s on s.id = l.sub_issue_id join app.records r on r.id = l.source_id
+        where s.code = '09.03' and s.workspace = 'og' and r.import_key = 'ind2026|source|og|clean-annual-report-2026-27'`);
+      expect(l0903.rowCount).toBe(cleanSrc.rowCount);
       checked = true;
     });
     expect(checked).toBe(true);
