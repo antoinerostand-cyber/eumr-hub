@@ -165,7 +165,12 @@ export async function industryReview(connectionString: string, commit: boolean, 
     }
     report.push(`question → source links created: ${created}`);
 
-    // 3. December 2026 reviews (draft month)
+    // 3. December 2026 reviews (draft month) — superseded by the taxonomy review D52 once applied (codes renumbered or removed)
+    if ((await c.query("select 1 from app.removed_questions where workspace = 'og' and removed_on = '2026-12-14'")).rowCount) {
+      report.push("kept    December reviews (taxonomy changed by D52: not re-applied)");
+      await c.query(commit ? "commit" : "rollback");
+      return { report, committed: commit };
+    }
     const month = (await c.query<{ status: string }>("select status from app.review_months where workspace = 'og' and period = $1", [PERIOD])).rows[0];
     if (month?.status === "closed") throw new Error(`${PERIOD} is already closed: record dated corrections in the app instead.`);
     if (!month) {

@@ -6,7 +6,7 @@
  *     the codes, so neither the original workbook nor an export of the platform renumbers them back;
  *  3. renames #08 "Certification of alternative MRV approaches" and #09 "Technical verification equivalence";
  *  4. if December 2026 is open (draft), records draft reviews for the new 07.01 (blocked) and 07.02 (who is able).
- * Idempotent.
+ * Idempotent. Superseded in part by D52 (14 Dec 2026): removals already applied and the issue titles are left alone.
  *   npx tsx scripts/restructure-07-2026-12.ts            (dry-run)
  *   npx tsx scripts/restructure-07-2026-12.ts --commit
  */
@@ -51,8 +51,10 @@ export async function restructure07(connectionString: string, commit: boolean, d
       (await c.query<{ id: string }>("select id from app.sub_issues where workspace = 'og' and code = $1 and taxonomy_version = $2", [code, version])).rows[0]?.id;
 
     // 1. removed questions (v03 code + legacy codes that only map to it)
-    for (const r of (await c.query<{ code: string; legacy_codes: string[] }>("select code, legacy_codes from app.removed_questions where workspace = 'og'")).rows) {
+    // only removals not yet applied: a later decision may reuse a removed code (D52 reuses 07.03)
+    for (const r of (await c.query<{ code: string; legacy_codes: string[] }>("select code, legacy_codes from app.removed_questions where workspace = 'og' and applied_at is null")).rows) {
       const ids = [await q(r.code), ...(await Promise.all(r.legacy_codes.map((l) => q(l, "v02"))))].filter((x): x is string => !!x);
+      await c.query("update app.removed_questions set applied_at = now() where workspace = 'og' and code = $1", [r.code]);
       if (!ids.length) { report.push(`question ${r.code} already removed`); continue; }
       await purge(c, ids, [], report);
       report.push(`removed question ${r.code}${r.legacy_codes.length ? ` (and legacy ${r.legacy_codes.join(", ")})` : ""}`);
@@ -82,8 +84,9 @@ export async function restructure07(connectionString: string, commit: boolean, d
       report.push(`swapped ${a} ↔ ${b} (${moves.length} import keys moved with their question)`);
     } else report.push(pending.length ? `renumbering not applied: unexpected pending list ${JSON.stringify(pending)}` : "kept    renumbering (already applied)");
 
-    // 3. issue titles
-    for (const [code, title] of ISSUE_TITLES) {
+    // 3. issue titles (superseded by D52 once it is applied)
+    const later = (await c.query("select 1 from app.removed_questions where workspace = 'og' and removed_on = '2026-12-14'")).rowCount;
+    for (const [code, title] of later ? [] : ISSUE_TITLES) {
       const r = await c.query("update app.issues set title = $2 where workspace = 'og' and code = $1 and title <> $2 returning id", [code, title]);
       if (r.rowCount) { await c.query("update app.records set locally_modified = true where id = $1", [r.rows[0].id]); report.push(`renamed issue ${code} → ${title}`); }
       else report.push(`kept    title of issue ${code}`);

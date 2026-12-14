@@ -12,6 +12,9 @@ import { loadEnv } from "./env";
 loadEnv();
 const SYSTEM = "00000000-0000-0000-0000-000000000001";
 
+/** oil & gas codes whose title or numbering D52 changed (scripts/restructure-2026-12-14.ts) */
+const D52_CODES = new Set(["06.01", "06.02", "07.01", "07.02", "07.03", "08.01", "08.02", "09.01", "09.02", "09.03", "10.01", "11.01", "11.02", "12.01", "12.02", "13.01", "13.02", "14.02", "18.01"]);
+
 export const TITLES: Record<string, [string, string][]> = {
   og: [
     ["01.01", "Identify the producer and site behind each cargo"],
@@ -136,9 +139,12 @@ export async function retitleQuestions(connectionString: string, commit: boolean
   try {
     await c.query("begin");
     await c.query("select set_config('app.user_id', $1, true)", [SYSTEM]);
+    // questions renumbered or retitled by D52 (14 Dec 2026) keep their later title
+    const d52 = (await c.query("select 1 from app.removed_questions where workspace = 'og' and removed_on = '2026-12-14'")).rowCount ? D52_CODES : new Set<string>();
     for (const ws of workspaces) {
       let changed = 0;
       for (const [code, title] of TITLES[ws] ?? []) {
+        if (ws === "og" && d52.has(code)) continue;
         const cur = (await c.query<{ id: string; title: string }>(
           "select id, title from app.sub_issues where workspace = $1 and code = $2 and taxonomy_version = 'v03' and active",
           [ws, code])).rows;

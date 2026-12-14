@@ -113,6 +113,7 @@ npx tsx scripts/restructure-07-2026-12.ts --commit  # issue #07: 07.03 removed, 
 npx tsx scripts/retitle-questions-2026-12.ts --commit # clear question titles (D45)
 npx tsx scripts/sources-2026-12-december.ts --commit  # December sources and proposed links (D48; ExxonMobil R51, D49)
 npx tsx scripts/industry-2026-12.ts --commit          # industry review: sources, links, December reviews (D51)
+npx tsx scripts/restructure-2026-12-14.ts --commit    # taxonomy review of 14 Dec: renumbering, removals, titles, statuses (D52)
 ```
 
 ## The platform is the reference (Excel is an export)

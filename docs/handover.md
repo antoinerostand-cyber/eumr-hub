@@ -33,6 +33,7 @@ Tests: `npm test` → **98 passed**; `npm run test:e2e` → **16 passed**.
 | ExxonMobil Permian R51 (D49) | Same script, re-run with `--commit`: adds R51 only and 3 Submitted links (11.02, 13.01, 09.01) to validate in Review. No status change |
 | Source links on the proposals screen (D50) | Review → Proposals to validate → type "Source links": Validate or Remove each question → source link (17 pending from D48/D49). No script to run |
 | Industry review (D51) | `npx tsx scripts/industry-2026-12.ts --commit`: 6 sources, 16 Submitted links (Review → Proposals to validate → Source links), December draft reviews of 10 questions (13.02, 20.03 → Under validation). Idempotent |
+| Taxonomy review (D52) | `npm run db:migrate` (025), then `npx tsx scripts/restructure-2026-12-14.ts --commit`: #07 renumbered + new 07.01, 8 questions and #20 removed, new 09.03, 4 issue and 15 question titles, December statuses, 10.01 → Art. 29(4). Idempotent. To do: rewrite the success criteria of the retitled questions |
 | Not done (owner decision: focus on implementing acts) | Interview source, UNEP/OGMP indicators, verifier profiles, M/624, NPL, pathway comparison, MiQ–OGMP question, Network of Competent Authorities, re-rating proposals |
 
 Tests: `npm test` → 8 files, **98 passed**; `npm run test:e2e` → **16 passed**. Screenshots: `docs/screenshots/acts-*.png`.
