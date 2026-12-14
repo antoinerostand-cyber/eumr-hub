@@ -12,6 +12,8 @@
  *     (supplier, commercial provenance) → 06.01, 11.01;
  *  5. stakeholder sources without question links: Commission minutes with IIGCC (1 Dec) and TotalEnergies (3 Dec, two
  *     meetings), News Tank interview of L. Pilsner, EDF Europe (1 Dec, public excerpt only).
+ *  6. (D49, owner request 14 Dec 2026) ExxonMobil Permian continuous-monitoring announcement (9 Dec 2026, operator
+ *     communication, read from the text supplied by the owner) as R51 → 11.02, 13.01, 09.01.
  * Idempotent: every row has an import key; a link removed on review is not re-created.
  *   npx tsx scripts/sources-2026-12-december.ts            (dry-run)
  *   npx tsx scripts/sources-2026-12-december.ts --commit
@@ -72,6 +74,10 @@ export const SOURCES: Src[] = [
     publisher: "News Tank Transitions — interview of Léa Pilsner, Director of Energy Policy, Environmental Defense Fund Europe", type: "Media interview", edition: "1 December 2026", date: "2026-12-01", precision: "day",
     uri: "https://transitions.newstank.eu/en/article/view/462832/methane-eu-now-is-time-for-industry-demonstrate-its-commitment-l-pilsner.html",
     limitations: "Public excerpt only (subscriber article). View attributed to the speaker. States Council adoption expected on 11 Dec 2026." },
+  { slug: "exxonmobil-permian-continuous-monitoring", ws: "og", code: "R51", title: "Setting the standard in the Permian with a new methane monitoring milestone",
+    publisher: "ExxonMobil (operator)", type: "Operator communication (company provenance)", edition: "9 December 2026", date: "2026-12-09", precision: "day",
+    uri: "https://corporate.exxonmobil.com/locations/united-states/permian-basin/newsroom/2026/setting-the-standard-in-the-permian",
+    limitations: "Company statement: continuous methane monitoring and detection on 100% of 'key operated sites' in the Permian (nearly 1,000; ~500 with fixed cameras, >4,000 sensors on ~500 others), network more than doubled in eight months; data routed to the Vantage centre (Spring, Texas), monitored 24/7. Key sites are selected on a risk basis (non-routine emission potential, proximity to sensitive areas), so not all sites. No detection threshold, annual mass quantification or independent verification is given; corporate methane intensity (>60% below 2016, 70–80% planned by end-2026) mixes measured and estimated data (API/Ipieca methods, uncertainty stated by the company). OGMP 2.0 Gold Standard claimed. Global upstream roll-out planned by 2028. Not an authority approval, not an EU compliance assessment, not a pilot." },
 ];
 
 /** [workspace, question, source slug or existing code, context] */
@@ -89,6 +95,9 @@ export const LINKS: [string, string, string, string][] = [
   ["coal", "C10.02", "catf-pokrok", "Two emitting vents at a closed mine (Pokrok, closed 1998, within the 1954 cut-off); annual mass unknown. Next evidence: measurement-based annual estimate per vent and the monitoring response."],
   ["coal", "C10.01", "catf-pokrok", "Follow-up request: check that Pokrok and its two vents are in the national inventory (dated entry)."],
   ["coal", "C11.02", "catf-pokrok", "Follow-up request: responsible party and a costed, funded mitigation work order for the site; the source cites the Member State mitigation plans due in February 2027 as context."],
+  ["og", "11.02", "exxonmobil-permian-continuous-monitoring", "Direct on technology: operator reports continuous monitoring (fixed cameras, >4,000 sensors) on ~1,000 risk-selected Permian sites. No approval by a competent authority as an alternative to periodic LDAR, and no detection threshold, is evidenced."],
+  ["og", "13.01", "exxonmobil-permian-continuous-monitoring", "Partial: alerts centralised 24/7 at the Vantage centre with near real-time notification; how alerts are confirmed, ranked and closed is not described."],
+  ["og", "09.01", "exxonmobil-permian-continuous-monitoring", "Context: OGMP 2.0 Gold Standard claimed by the operator; the page gives no detail on Level 5 reconciliation or on how it compares with EU requirements."],
   ["coal", "C18.01", "ffrp-indonesia-coal", "Indonesia: counterpart (tekMIRA) and work programme towards measurement-based Tier 2 reporting and national factors — an objective, not yet a country crosswalk."],
 ];
 
