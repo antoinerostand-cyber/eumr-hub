@@ -6,7 +6,8 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { withUser, type Db } from "@/lib/db";
+import { withUser } from "@/lib/db";
+import { removeProposalRecord } from "@/lib/proposals";
 import { safeError } from "@/lib/records";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -44,22 +45,6 @@ export async function approveProposals(form: FormData) {
   redirect(back(form, msg));
 }
 
-async function removeOne(db: Db, kind: string, id: string): Promise<number> {
-  if (kind === "solution_link") return (await db.query("delete from app.solution_issue_links where id = $1", [id])).rowCount ?? 0;
-  if (kind === "deadline_link") return (await db.query("delete from app.question_deadlines where id = $1", [id])).rowCount ?? 0;
-  if (kind === "pilot_link") return (await db.query("delete from app.pilot_questions where id = $1", [id])).rowCount ?? 0;
-  if (kind === "evidence") {
-    await db.query("delete from app.evidence_links where evidence_id = $1", [id]);
-    return (await db.query("update app.records set archived = true, review_status = 'rejected' where id = $1 and app.can_edit(id)", [id])).rowCount ?? 0;
-  }
-  if (kind === "solution") {
-    await db.query("delete from app.solution_issue_links where solution_id = $1 and sub_issue_id is not null", [id]);
-    await db.query("delete from app.solution_sources where solution_id = $1", [id]);
-    return (await db.query("update app.records set archived = true, review_status = 'rejected' where id = $1 and app.can_edit(id)", [id])).rowCount ?? 0;
-  }
-  return 0;
-}
-
 export async function removeProposal(form: FormData) {
   const user = await requireUser();
   const kind = String(form.get("kind") ?? "");
@@ -70,7 +55,7 @@ export async function removeProposal(form: FormData) {
     if (!id) throw Object.assign(new Error("id"), { userMessage: "Nothing selected." });
     const n = await withUser(user.id, async (db) => {
       await db.query("select app.log_event('review.remove', $1, $2)", [kind, id]);
-      return removeOne(db, kind, id);
+      return removeProposalRecord(db, kind, id);
     });
     msg = n ? { removed: "1" } : { error: "Not removed (not authorised)." };
   } catch (e) {

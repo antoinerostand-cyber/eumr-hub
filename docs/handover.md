@@ -31,6 +31,7 @@ Tests: `npm test` → **98 passed**; `npm run test:e2e` → **16 passed**.
 | Draft month view, report (D47) | A draft month shows unreviewed questions with their latest earlier status (dashed); closed months unchanged. Monthly report button = charts 1, 6, 8 (year plan Gantt) |
 | December sources (D48) | `npx tsx scripts/sources-2026-12-december.ts --commit`: 12 sources (oil & gas R43–R50; coal PECONS, IANOTE, POKROK, FFRP-ID), 14 Submitted question → source links to validate in the Review queue, 2 procedure events on IA-002, R40 public URL. Idempotent; no status change |
 | ExxonMobil Permian R51 (D49) | Same script, re-run with `--commit`: adds R51 only and 3 Submitted links (11.02, 13.01, 09.01) to validate in Review. No status change |
+| Source links on the proposals screen (D50) | Review → Proposals to validate → type "Source links": Validate or Remove each question → source link (17 pending from D48/D49). No script to run |
 | Not done (owner decision: focus on implementing acts) | Interview source, UNEP/OGMP indicators, verifier profiles, M/624, NPL, pathway comparison, MiQ–OGMP question, Network of Competent Authorities, re-rating proposals |
 
 Tests: `npm test` → 8 files, **98 passed**; `npm run test:e2e` → **16 passed**. Screenshots: `docs/screenshots/acts-*.png`.

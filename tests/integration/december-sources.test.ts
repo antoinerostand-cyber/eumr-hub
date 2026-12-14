@@ -3,7 +3,9 @@
 import { describe, expect, it } from "vitest";
 import { decemberSources } from "../../scripts/sources-2026-12-december";
 import { monthView } from "../../src/lib/monthly";
-import { as, owner, U } from "./helpers";
+import { listProposals, removeProposalRecord } from "../../src/lib/proposals";
+import { withUser } from "../../src/lib/db";
+import { as, owner, uid, U } from "./helpers";
 
 describe("December 2026 sources (D48, D49)", () => {
   it("adds sources, 17 submitted links and 2 IA-002 events, idempotently, with no status change", async () => {
@@ -31,5 +33,25 @@ describe("December 2026 sources (D48, D49)", () => {
     expect(pending.rows.map((x) => x.review_status)).toEqual(["submitted"]);
     const after = await as(U.coordinator, (db) => monthView(db, "2026-11"));
     expect(after.stageCounts).toEqual(before.stageCounts);
+  });
+
+  it("lists the source links on the proposals screen; removing one rejects it and a re-run does not bring it back", async () => {
+    const og = async <T>(fn: Parameters<typeof withUser<T>>[1]) => withUser(await uid(U.coordinator), fn, { workspace: "og" });
+    const p = await og((db) => listProposals(db, "og"));
+    const src = p.items.filter((i) => i.kind === "source_link");
+    expect(src.filter((i) => i.code === "R51").map((i) => i.questionCode).sort()).toEqual(["09.01", "11.02", "13.01"]);
+    const ffrp = src.find((i) => i.questionCode === "15.02" && i.href.startsWith("/evidence/sources/"))!;
+    expect(ffrp).toBeDefined();
+    expect(await og((db) => removeProposalRecord(db, "source_link", ffrp.ids[0]))).toBe(1);
+    const status = async () => (await owner((c) => c.query(
+      `select r.review_status, r.archived, (select count(*)::int from app.sub_issue_sources where id = r.id) as n from app.records r where r.id = $1`, [ffrp.ids[0]]))).rows[0];
+    expect(await status()).toEqual({ review_status: "rejected", archived: true, n: 0 });
+    await decemberSources(process.env.DATABASE_OWNER_URL!, true);
+    expect(await status()).toEqual({ review_status: "rejected", archived: true, n: 0 });
+    const after = await og((db) => listProposals(db, "og"));
+    expect(after.items.some((i) => i.ids[0] === ffrp.ids[0])).toBe(false);
+    // a reader cannot remove
+    const r51 = src.find((i) => i.code === "R51")!;
+    expect(await withUser(await uid(U.reader), (db) => removeProposalRecord(db, "source_link", r51.ids[0]), { workspace: "og" })).toBe(0);
   });
 });
