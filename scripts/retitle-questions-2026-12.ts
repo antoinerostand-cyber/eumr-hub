@@ -2,7 +2,7 @@
  * Clear question titles (D45, owner-validated 9 Dec 2026; oil & gas and coal): each active question gets a plain-language title, used everywhere
  * (there is no separate "official" title; the success criterion is unchanged). Codes do not change. Records are marked
  * edited on the platform, so a re-import of an older workbook cannot bring the former titles back; the register export
- * carries the new ones. Idempotent: a title already set is kept.
+ * carries the new ones. Idempotent: a title already set is kept. Titles of #15, #16 and #19 as revised on 23 Dec 2026 (D49).
  *   npx tsx scripts/retitle-questions-2026-12.ts            (dry-run)
  *   npx tsx scripts/retitle-questions-2026-12.ts --commit
  */
@@ -52,18 +52,17 @@ export const TITLES: Record<string, [string, string][]> = {
     ["14.01", "Agree pilot design and acceptance criteria in advance"],
     ["14.02", "Written authority decision on a real cargo"],
     ["14.03", "Same decision across providers and Member States"],
-    ["15.01", "Procedure for recognising a non-EU country's MRV"],
-    ["15.02", "Evidence that a country's MRV and enforcement are equivalent"],
-    ["15.03", "What a recognition covers (products, period, sectors)"],
-    ["16.01", "Who does what in each Member State, and capacity"],
-    ["16.02", "Application dates, transition and penalties"],
-    ["16.03", "Same file, same decision in every Member State"],
+    ["15.01", "Evidence and procedure for country-level MRV equivalence"],
+    ["15.02", "Criteria for robust equivalent verification"],
+    ["16.01", "Competent authorities in each Member State: roles, powers and resources"],
+    ["16.02", "Penalty legislation in each Member State and transition period for each requirement"],
+    ["16.03", "Coordination and consistency for equal treatment in all Member States"],
     ["18.01", "Shared definitions for methods, units and periods"],
     ["18.02", "Data quality checks and correction history"],
     ["18.03", "Compare producers fairly despite different data"],
-    ["19.01", "Common IDs and data formats for producer, site and volume"],
-    ["19.02", "Stop the same certificate being claimed twice across registries"],
-    ["19.03", "Secure transfer of reports to authorities"],
+    ["19.01", "Data structures aligned with EUMR requirements"],
+    ["19.02", "A single certificate attached to every volume imported into the EU"],
+    ["19.03", "Public list of registries recognised for EUMR compliance"],
     ["20.01", "Technical feasibility of retrofits on real sites"],
     ["20.02", "Cost, payback and financing of abatement"],
     ["20.03", "Equipment, skills and lead times to scale up"],

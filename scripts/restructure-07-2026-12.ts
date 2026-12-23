@@ -51,7 +51,7 @@ export async function restructure07(connectionString: string, commit: boolean, d
       (await c.query<{ id: string }>("select id from app.sub_issues where workspace = 'og' and code = $1 and taxonomy_version = $2", [code, version])).rows[0]?.id;
 
     // 1. removed questions (v03 code + legacy codes that only map to it)
-    for (const r of (await c.query<{ code: string; legacy_codes: string[] }>("select code, legacy_codes from app.removed_questions where workspace = 'og'")).rows) {
+    for (const r of (await c.query<{ code: string; legacy_codes: string[] }>("select code, legacy_codes from app.removed_questions where workspace = 'og' and removed_on = '2026-12-09'")).rows) { // D43 only (D49 has its own script)
       const ids = [await q(r.code), ...(await Promise.all(r.legacy_codes.map((l) => q(l, "v02"))))].filter((x): x is string => !!x);
       if (!ids.length) { report.push(`question ${r.code} already removed`); continue; }
       await purge(c, ids, [], report);

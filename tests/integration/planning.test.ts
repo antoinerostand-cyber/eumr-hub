@@ -25,8 +25,8 @@ describe("back-planning", () => {
     const p = await as(U.coordinator, (db) => backPlanning(db, "2026-11"));
     const none = p.rows.filter((r) => r.category === "no_deadline").map((r) => r.code).sort();
     expect(none).toEqual(["11.01", "11.02", "11.03", "12.01", "12.02", "12.03", "13.01", "13.02", "13.03", "22.01", "22.03", "22.04"]);
-    expect(p.rows).toHaveLength(56); // issues #05 and #17 removed (D41); 07.03 removed (D43)
-    expect(p.proposedLinks).toBe(46); // 51 + 5 from the OIES update − 9 links of the removed issues − 1 link of 07.03 (D43)
+    expect(p.rows).toHaveLength(55); // issues #05 and #17 removed (D41); 07.03 removed (D43); 15.03 removed (D49)
+    expect(p.proposedLinks).toBe(45); // 51 + 5 from the OIES update − 9 links of the removed issues − 1 link of 07.03 (D43) − 3 of the former 15.02, 15.03, 19.03 + 2 of the new 15.02, 19.03 (D49)
   });
 
   it("computes resolve-by, latest start and margin from the November status", async () => {
@@ -58,7 +58,7 @@ describe("back-planning", () => {
 
   it("deadline links are proposals: validated or removed on the proposals screen, not re-proposed after removal", async () => {
     const items = (await as(U.coordinator, (db) => listProposals(db, "og"))).items.filter((i) => i.kind === "deadline_link");
-    expect(items).toHaveLength(46);
+    expect(items).toHaveLength(45);
     const one = items.find((i) => i.questionCode === "16.03")!;
     await owner((c) => c.query("delete from app.question_deadlines where id = $1", [one.ids[0]]));
     const r = await seedQuestionDeadlines(process.env.DATABASE_OWNER_URL!, true);
@@ -122,15 +122,15 @@ describe("year plan (D44)", () => {
     expect(defaultYear("2026-11")).toBe(2027);
     expect(defaultYear("2027-03")).toBe(2027);
     const y = await as(U.coordinator, (db) => yearPlan(db, "2026-11", 2027));
-    expect(y.quarters.map((q) => q.launches)).toEqual([16, 2, 14, 4]);
+    expect(y.quarters.map((q) => q.launches)).toEqual([15, 3, 12, 5]); // D49: 15.03 removed; 15.02 and 19.03 new (not assessed)
     const q1 = y.quarters[0].byKind;
-    expect(q1.find((k) => k.kind === "find_solution")!.steps.map((s) => s.code)).toEqual(["07.01", "09.04"]);
-    expect(q1.find((k) => k.kind === "validate")!.steps).toHaveLength(12);
+    expect(q1.find((k) => k.kind === "find_solution")!.steps.map((s) => s.code)).toEqual(["07.01", "09.04", "15.02"]); // 15.02 new (D49)
+    expect(q1.find((k) => k.kind === "validate")!.steps).toHaveLength(10); // 12 before D49 (former 15.02 and 19.03)
     // late questions start as early as possible (1 Jan 2027) and are flagged; on-time ones end on their resolve-by date
     const s0701 = y.steps.filter((s) => s.code === "07.01");
     expect(s0701.map((s) => [s.kind, s.start, s.late])).toEqual([["find_solution", "2027-01-01", false], ["validate", "2027-04-01", true], ["demonstrate", "2027-10-01", true]]);
-    expect(y.missingPilots).toHaveLength(14);
-    expect(y.toConfirm).toHaveLength(14);
+    expect(y.missingPilots).toHaveLength(11); // 14 before D49: former 15.02 and 19.03 removed, 15.01 validated by a Commission act
+    expect(y.toConfirm).toHaveLength(11); // 14 before D49
     // a question validated by a Commission act leaves the missing-pilot list
     await as(U.coordinator, (db) => db.query(`update app.sub_issues set validation_route = 'commission_act' where code = '10.01' and taxonomy_version = 'v03' and workspace = 'og'`));
     const y2 = await as(U.coordinator, (db) => yearPlan(db, "2026-11", 2027));
@@ -154,7 +154,7 @@ describe("month under review (D47)", () => {
       expect(r.comparison).toBe("No review");
     }
     expect(v.stageCounts.X).toBe(v.total - v.carriedCount);
-    expect(monthStory(v, (c) => c).map).toContain("0 of 56 questions reviewed so far");
+    expect(monthStory(v, (c) => c).map).toContain("0 of 55 questions reviewed so far");
     // a closed month never carries anything forward
     const nov = await as(U.coordinator, (db) => monthView(db, "2026-11"));
     expect(nov.carriedCount).toBe(0);

@@ -82,7 +82,7 @@ export const NEW_SOLUTIONS: NewSolution[] = [
     provider: "EU legislator / European Commission", type: "regulatory_guidance",
     description: "Article 28 provides a route to a third-country determination; Commission guidance lists the evidence expected on MRV and enforcement. An article-by-article crosswalk is the proposed comparison method.",
     gap: "No determination for a named country yet; the implementing act on the procedure is expected (see Commission acts IA-005).",
-    questions: [["15.01", "Article 28(6) identifies the route."], ["15.02", "Published criteria on MRV and enforcement evidence."], ["15.03", "The legal route exists; scope for a named country to agree."],
+    questions: [["15.01", "Article 28(6) identifies the route."], // 15.02 and 15.03 removed (D49)
       ["09.02", "Article-by-article crosswalk proposed for alternative regimes."]] },
   { key: "og-commission-importer-guidance", workspace: "og", title: "Commission guidance on import requirements (importer Q&A)",
     provider: "European Commission (DG ENER)", type: "regulatory_guidance",
@@ -98,7 +98,7 @@ export const NEW_SOLUTIONS: NewSolution[] = [
     provider: "French Ministry for Ecological Transition", type: "regulatory_guidance",
     description: "National page describing the reporting process, institutional responsibilities and submission requirements. https://www.ecologie.gouv.fr/politiques-publiques/reduction-emissions-methane-secteur-lenergie",
     gap: "Staffing, caseload and processing times are not documented.",
-    questions: [["16.01", "National reporting process and responsibilities described."], ["19.03", "National submission and confidentiality instructions."]] },
+    questions: [["16.01", "National reporting process and responsibilities described."]] }, // former 19.03 replaced (D49)
   { key: "og-transition-tracking", workspace: "og", title: "Penalties recommendation (EU) 2026/1835 and agreed targeted amendment (transition dates)",
     provider: "European Commission / EU co-legislators", type: "regulatory_guidance",
     description: "Recommendation (EU) 2026/1835 on penalties and the provisional agreement on the targeted amendment give a basis for tracking application dates. https://eur-lex.europa.eu/eli/reco/2026/1835/oj",
@@ -175,8 +175,7 @@ export const EXTRA_SOLUTION_LINKS: Record<string, [string, string][]> = {
   "SOL-004": [["10.02", "The EEMDL protocol covers annual reporting and sampling."], ["18.02", "The protocol specifies QA/QC and data management."]],
   "SOL-006": [["01.03", "The recommendation covers missing-data situations."], ["02.02", "Model clause on disclosure and confidential information."],
     ["04.01", "Optional model language along a contract chain."], ["04.02", "Context for documenting reasonable efforts."],
-    ["14.01", "EU criteria to design a common pilot."], ["16.03", "Consideration of another authority's decision."],
-    ["19.03", "Submission and confidentiality requirements."]],
+    ["14.01", "EU criteria to design a common pilot."], ["16.03", "Consideration of another authority's decision."]], // former 19.03 replaced (D49)
   "CO-S02": [["C15.03", "Mine-level datasets for measured change."], ["C17.02", "Collaborative route for steel buyers (Steel Methane Programme)."], ["C17.03", "Engagement and measurement infrastructure."]],
   "CO-S10": [["C11.02", "Cash-flow model to finance mitigation plans."]],
 };

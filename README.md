@@ -112,6 +112,7 @@ npx tsx scripts/review-2026-12-ogmp.ts --commit     # December review, OGMP reco
 npx tsx scripts/restructure-07-2026-12.ts --commit  # issue #07: 07.03 removed, 07.01 ↔ 07.02 swapped; #08, #09 renamed (D43)
 npx tsx scripts/retitle-questions-2026-12.ts --commit # clear question titles (D45)
 npx tsx scripts/sources-2026-12-december.ts --commit  # December sources and proposed links (D48)
+npx tsx scripts/restructure-15-16-19-2026-12.ts --commit  # #15, #16, #19 restructured: 15.03 removed, new 15.02 and 19.03 (D49; run npm run db:migrate first)
 ```
 
 ## The platform is the reference (Excel is an export)

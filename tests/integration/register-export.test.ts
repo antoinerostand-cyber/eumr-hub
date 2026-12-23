@@ -36,11 +36,11 @@ describe("register export (v04 format)", () => {
     }
     const issues = out.sheets.get("Issue Register")!.rows.map((r) => r.values["Issue ID"]);
     expect(issues[0]).toBe("01");
-    expect(out.sheets.get("Sub Issues")!.rows).toHaveLength(61); // 56 active + 5 marked "Retired — moved to the Coal workspace" (#05 and #17 removed, D41; 07.03 removed, D43)
+    expect(out.sheets.get("Sub Issues")!.rows).toHaveLength(60); // 55 active + 5 marked "Retired — moved to the Coal workspace" (#05 and #17 removed, D41; 07.03 removed, D43; 15.03 removed, D49)
     expect(out.sheets.get("Sub Issues")!.rows.filter((r) => String(r.values["Status"]).startsWith("Retired"))).toHaveLength(5);
-    expect(out.sheets.get("Baseline Sub Issues")!.rows).toHaveLength(62);
+    expect(out.sheets.get("Baseline Sub Issues")!.rows).toHaveLength(59); // legacy 15.02, 15.03, 19.04 removed (D49)
     const nov = out.sheets.get("Monthly History")!.rows.filter((r) => String(r.values["Period key (YYYY-MM|ID)"]).startsWith("2026-11|"));
-    expect(nov).toHaveLength(59); // 66 − 6 questions of the removed issues − 07.03
+    expect(nov).toHaveLength(56); // 66 − 6 questions of the removed issues − 07.03 − former 15.02, 15.03, 19.03 (D49)
     expect(out.sheets.get("Status Key")!.rows.map((r) => r.values["Code"])).toContain("NA");
   });
 

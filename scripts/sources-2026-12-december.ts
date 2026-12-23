@@ -8,7 +8,7 @@
  *  2. R40: canonical URL, and links to 02.03, 07.01, 07.02, 09.01, 15.01 (not 09.04: general context only);
  *  3. coal: CATF/Ember/CDE field observation at Pokrok → C06.01, C10.02 (follow-up needs on C10.01, C11.02);
  *     CATF/CCAC Fossil Fuel Regulatory Programme (Indonesia, coal) → C18.01;
- *  4. oil & gas: same programme (Ecuador; Indonesia oil & gas) → 09.02, 15.02 as background; Esders technical note
+ *  4. oil & gas: same programme (Ecuador; Indonesia oil & gas) → 09.02, 15.01 as background (15.02 until D49); Esders technical note
  *     (supplier, commercial provenance) → 06.01, 11.01;
  *  5. stakeholder sources without question links: Commission minutes with IIGCC (1 Dec) and TotalEnergies (3 Dec, two
  *     meetings), News Tank interview of L. Pilsner, EDF Europe (1 Dec, public excerpt only).
@@ -82,7 +82,7 @@ export const LINKS: [string, string, string, string][] = [
   ["og", "09.01", "R40", "Detailed technical comparison of OGMP Levels 4–5 with Art. 12, e.g. a continuous system meeting performance requirements could satisfy site-level measurement in the amended text, whereas OGMP Level 5 recommends complementing it with other methods."],
   ["og", "15.01", "R40", "Institutional: Table 4 identifies the implementing act on country equivalence, due 31 Dec 2027; the dossier and its assessment remain open."],
   ["og", "09.02", "ffrp-ecuador-indonesia-og", "Background: Ecuador (ARCH) to develop hydrocarbon methane regulation; Indonesia to strengthen its oil and gas inventory. No regulation or dataset yet."],
-  ["og", "15.02", "ffrp-ecuador-indonesia-og", "Background: national MRV capacity building in two producer countries; evidence of equivalence would require the issued regulation and enforcement record."],
+  ["og", "15.01", "ffrp-ecuador-indonesia-og", /* was 15.02, whose content moved to 15.01 (D49) */ "Background: national MRV capacity building in two producer countries; evidence of equivalence would require the issued regulation and enforcement record."],
   ["og", "06.01", "esders-ldar-level5", "Supplier note: source-level quantification under Art. 12 is distinct from network leak inspections; LDAR gives no annual emissions balance."],
   ["og", "11.01", "esders-ldar-level5", "Supplier note summarising Art. 14 LDAR thresholds, repair and re-survey deadlines for gas networks (Germany, DVGW). Not a verified deployment."],
   ["coal", "C06.01", "catf-pokrok", "Independent observation at a named closed mine: two specific vent stacks emitting for at least one hour (OGI, 20 Sep 2026). Qualitative; no attribution of mass."],

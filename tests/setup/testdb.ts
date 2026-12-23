@@ -37,7 +37,7 @@ export async function prepareTestDb() {
       cwd: ROOT, env: process.env, stdio: "pipe",
     });
   run("db-setup.ts", ["--drop"]);
-  run("migrate.ts");
+  run("migrate.ts", ["--until=024"]); // 025 (D49) is applied below, after the data it changes, as on the owner's database
   const { runImport } = await import("../../src/importer/apply");
   const s = await runImport({ file: WORKBOOK, commit: true, connectionString: env.owner, operator: "test" });
   if (!s.committed) throw new Error(`test import failed: ${s.errors} errors`);
@@ -80,6 +80,10 @@ export async function prepareTestDb() {
   await retitleQuestions(env.owner, true);
   const { decemberSources } = await import("../../scripts/sources-2026-12-december");
   await decemberSources(env.owner, true);
+  const { migrate } = await import("../../scripts/migrate");
+  await migrate(env.owner, true);
+  const { restructure151619 } = await import("../../scripts/restructure-15-16-19-2026-12");
+  await restructure151619(env.owner, true);
   const { appPool } = await import("../../src/lib/db");
   await appPool().end();
   (globalThis as { __eumrPool?: unknown }).__eumrPool = undefined;

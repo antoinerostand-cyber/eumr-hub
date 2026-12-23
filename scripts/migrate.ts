@@ -1,4 +1,7 @@
-/** Applies db/migrations/*.sql in order, once each, as the owner role. */
+/**
+ * Applies db/migrations/*.sql in order, once each, as the owner role.
+ * --until=NNN stops after migration NNN (the test setup uses it to replay the owner's history of data scripts).
+ */
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
@@ -7,9 +10,9 @@ import { loadEnv } from "./env";
 
 loadEnv();
 
-export async function migrate(connectionString = process.env.DATABASE_OWNER_URL!, quiet = false) {
+export async function migrate(connectionString = process.env.DATABASE_OWNER_URL!, quiet = false, until?: string) {
   const dir = path.join(process.cwd(), "db", "migrations");
-  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".sql") && (!until || f.slice(0, until.length) <= until)).sort();
   const c = new Client({ connectionString });
   await c.connect();
   try {
@@ -45,7 +48,8 @@ export async function migrate(connectionString = process.env.DATABASE_OWNER_URL!
 }
 
 if (process.argv[1] && process.argv[1].endsWith("migrate.ts")) {
-  migrate().catch((e) => {
+  const until = process.argv.find((a) => a.startsWith("--until="))?.slice("--until=".length);
+  migrate(undefined, false, until).catch((e) => {
     console.error(e.message);
     process.exit(1);
   });

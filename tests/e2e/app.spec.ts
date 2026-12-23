@@ -31,11 +31,11 @@ test("anonymous access is blocked; public pages disabled by default", async ({ p
 test("dashboard: key figures, status map, deadline timeline and late list for the latest closed month", async ({ page }) => {
   await login(page, "researcher@example.org");
   await expect(page.locator("select[name=month]")).toHaveValue("2026-11");
-  await expect(page.locator(".kpis")).not.toContainText("54/56");
+  await expect(page.locator(".kpis")).not.toContainText("51/55");
   await expect(page.locator("a.btn", { hasText: "Monthly report" })).toHaveAttribute("href", "/charts?month=2026-11&c=1&c=6&c=8");
   await expect(page.locator(".kpis")).toContainText("should already have started");
   await expect(page.locator("h2").nth(0)).toContainText("1 · Status of each question");
-  await expect(page.locator(".story").first()).toContainText("54 of 56 questions reviewed (2 not assessed). 0 resolved, 4 partially resolved, 12 under validation, 36 with candidate solutions and 2 open.");
+  await expect(page.locator(".story").first()).toContainText("51 of 55 questions reviewed (4 not assessed). 0 resolved, 4 partially resolved, 12 under validation, 33 with candidate solutions and 2 open.");
   await expect(page.locator("h2").nth(1)).toContainText("2 · Deadlines and back-planning");
   await expect(page.locator("figure[aria-label='Deadline timeline']")).toContainText("Commission implementing acts");
   await expect(page.locator("h2").nth(2)).toContainText("3 · Steps by month — 2027");
@@ -62,7 +62,7 @@ test("researcher works on #03: views, adds one evidence record linked to #03 and
   await page.fill("textarea[name=claim]", "E2E synthetic observation on registry retirement controls");
   await page.fill("input[name=locator]", "Section 4, p. 12");
   await expect(page.locator('input[name="_link_issue"]').nth(2)).toBeChecked(); // #03 preselected
-  await page.locator("label", { hasText: "19 – Reporting systems and interoperability" }).locator("input").check();
+  await page.locator("label", { hasText: "19 – Registries to transfer information from producers to importers" }).locator("input").check();
   await page.selectOption("select[name=_link_source]", { label: "R05 – Commission Recommendation (EU) 2026/1834, model clauses and complex supply chains" });
   await page.click("button:has-text('Create evidence item')");
   await expect(page).toHaveURL(/\/evidence\/items\/EV-\d{4}\?saved=1/);
@@ -227,7 +227,7 @@ test("v04 charts: November baseline, seven charts, export agrees with the screen
   await expect(cell).toBeFocused();
   await expect(page.locator(".key-messages")).toContainText("no review on record");
   const csv = await (await page.request.get("/export/month?month=2026-11&format=csv")).text();
-  expect(csv).toContain("Status: Open 2 · Candidate solutions 36 · Under validation 12 · Partially resolved 4 · Resolved 0 · Not assessed 2");
+  expect(csv).toContain("Status: Open 2 · Candidate solutions 33 · Under validation 12 · Partially resolved 4 · Resolved 0 · Not assessed 4");
   expect(csv).not.toContain("Full-test");
   expect(csv).toMatch(/2026-11,07\.01,07,Measurement & Verification,[\s\S]*?,Open,Accreditation,/);
   expect(csv).toContain("Test scope for non-EU production regions"); // merged criterion keeps both component tests
@@ -260,17 +260,17 @@ test("monthly revisit: open, review against last month's milestone, close with v
   await page.fill("input[name=period]", "2026-12");
   await page.click("button:has-text('Open month')");
   await expect(page).toHaveURL(/\/monthly\/2026-12$/);
-  await expect(page.locator("main")).toContainText("0 reviewed · 56 outstanding");
+  await expect(page.locator("main")).toContainText("0 reviewed · 55 outstanding");
   // copy last month into the draft: prefilled, but not yet reviewed
   await page.goto("/monthly/2026-12/01.03?copy=1");
   await expect(page.locator("main")).toContainText("Review a submission identifying the unknown share");
   await page.goto("/monthly/2026-12");
-  await expect(page.locator("main")).toContainText("0 reviewed · 56 outstanding");
+  await expect(page.locator("main")).toContainText("0 reviewed · 55 outstanding");
   await page.goto("/monthly/2026-12/01.03?copy=1");
   await expect(page.locator("input[name=readiness][value=candidate_solutions]")).toBeChecked(); // copied, not yet saved
   await page.click("button:has-text('Save review')");
   await expect(page).toHaveURL(/\/monthly\/2026-12\?saved=01\.03/);
-  await expect(page.locator("main")).toContainText("1 reviewed · 55 outstanding");
+  await expect(page.locator("main")).toContainText("1 reviewed · 54 outstanding");
   await expect(page.locator("tr", { hasText: "01.03" })).toContainText("Stable");
   // one status per question: 01.01 moves from Under validation to Partially resolved
   await page.goto("/monthly/2026-12/01.01?copy=1");
@@ -281,16 +281,16 @@ test("monthly revisit: open, review against last month's milestone, close with v
   await expect(page.locator("tr", { hasText: "01.01" })).toContainText("Progressed");
   // close with partial coverage
   await page.click("button:has-text('Close month')");
-  await expect(page.locator(".flash.err")).toContainText("Only 2/56 questions reviewed");
+  await expect(page.locator(".flash.err")).toContainText("Only 2/55 questions reviewed");
   await page.check("input[name=confirm_partial]");
   await page.click("button:has-text('Close month')");
   await expect(page.locator(".flash.ok")).toContainText("Month closed");
   await page.goto("/charts?month=2026-12");
-  await expect(page.locator(".story").first()).toContainText("2 of 56 questions reviewed (54 not assessed)");
+  await expect(page.locator(".story").first()).toContainText("2 of 55 questions reviewed (53 not assessed)");
   await expect(page.locator(".story").first()).toContainText("1 progressed, 1 stable, 0 regressed");
   await expect(page.locator("section.map-section svg a[href='/questions/02.02?month=2026-12']")).toContainText("Not assessed");
   await page.goto("/charts?month=2026-11");
-  await expect(page.locator(".story").first()).toContainText("54 of 56 questions reviewed");
+  await expect(page.locator(".story").first()).toContainText("51 of 55 questions reviewed");
 });
 
 test("the platform is the reference: edit a question, see it in Changes, download the register in v04 format", async ({ page }) => {
@@ -438,8 +438,9 @@ test("year plan: what to launch each quarter of 2027, missing pilots, step Gantt
   await expect(page.locator("h1")).toContainText("Year plan 2027");
   await expect(page.locator(".plan-cards")).toContainText("Pilots missing");
   const q1 = page.locator("section.quarter[aria-label='Q1 2027']");
-  await expect(q1).toContainText("16 to launch");
-  await expect(q1).toContainText("Find a solution (2)");
+  await expect(q1).toContainText("15 to launch");
+  await expect(q1).toContainText("Find a solution (3)"); // 07.01, 09.04 and the new 15.02 (D49)
+  await expect(q1.locator("li", { hasText: "15.01" })).toContainText("Obtain the Commission act");
   await expect(q1.locator("li", { hasText: "07.02" })).toContainText("no pilot linked");
   await expect(page.locator("figure[aria-label='Year plan 2027'] svg[role=img]")).toContainText("Pilot/test");
   await page.screenshot({ path: "docs/screenshots/year-plan-2027.png", fullPage: true });
