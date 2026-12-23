@@ -110,7 +110,7 @@ export const INSTRUMENTS: Instrument[] = [
     authority: "European Commission", legal_basis: AGREED, version_text: "Agreed text, Nov 2026", due_date: "2027-12-31",
     decision_expected: "Which procedure and which evidence lead to recognising a third country's MRV as equivalent? This is the procedure only: any later decision on a given country is a separate instrument.",
     questions: [
-      { code: "15.01", rationale: "Third-country legal recognition process." }, { code: "16.02", rationale: "Due date and transition." }, // 15.02 and 15.03 removed (D49)
+      { code: "15.01", rationale: "Third-country legal recognition process." }, { code: "16.02", rationale: "Due date and transition." }, // 15.02 and 15.03 removed (D53)
     ],
   },
 ];

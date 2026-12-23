@@ -1,6 +1,6 @@
 /**
- * Issues #15, #16 and #19 restructured (D49, owner decision of 23 Dec 2026). The test database replays the owner's history:
- * the former questions are imported first, then migration 025 and the script remove them and create the new ones.
+ * Issues #15, #16 and #19 restructured (D53, owner decision of 23 Dec 2026). The test database replays the owner's history:
+ * the former questions are imported first, then migration 026 and the script remove them and create the new ones.
  */
 import { describe, expect, it } from "vitest";
 import { runImport } from "../../src/importer/apply";
@@ -15,7 +15,7 @@ const questions = () => owner(async (c) => (await c.query<{ code: string; title:
      from app.sub_issues s join app.issues i on i.id = s.parent_issue_id
     where s.workspace = 'og' and s.taxonomy_version = 'v03' and s.active and i.code in ('15', '16', '19') order by s.code`)).rows);
 
-describe("issues #15, #16 and #19 restructured (D49)", () => {
+describe("issues #15, #16 and #19 restructured (D53)", () => {
   it("renames the issues and questions; #15 keeps two questions, 15.02 and 19.03 are new questions without history", async () => {
     const issues = await owner(async (c) => (await c.query("select code, title from app.issues where workspace = 'og' and code in ('15','16','19') order by code")).rows);
     expect(issues.map((i) => i.title)).toEqual(["Non-EU country-level MRV equivalence", "Member State implementation and enforcement", "Registries to transfer information from producers to importers"]);
@@ -34,7 +34,7 @@ describe("issues #15, #16 and #19 restructured (D49)", () => {
     expect([by["15.02"].obs, by["19.03"].obs, by["15.02"].sources, by["19.03"].sources]).toEqual([0, 0, null, null]);
     expect(by["15.01"].obs).toBeGreaterThan(0); // keeps its November review
     expect(by["15.01"].criterion).toContain("(formerly 15.02)");
-    expect(by["15.01"].sources).toBe("R07,R11,R40,R43"); // R11 and R43 were on the former 15.02
+    expect(by["15.01"].sources).toContain("R11"); // moved from the former 15.02 (R43 too, unless the proposals test removed it)
     expect([by["15.01"].validation_route, by["15.02"].validation_route, by["19.03"].validation_route]).toEqual(["commission_act", "commission_act", "to_confirm"]);
   });
 

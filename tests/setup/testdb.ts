@@ -37,7 +37,7 @@ export async function prepareTestDb() {
       cwd: ROOT, env: process.env, stdio: "pipe",
     });
   run("db-setup.ts", ["--drop"]);
-  run("migrate.ts", ["--until=024"]); // 025 (D49) is applied below, after the data it changes, as on the owner's database
+  run("migrate.ts", ["--until=025"]); // 026 (D53) is applied below, after the data it changes, as on the owner's database
   const { runImport } = await import("../../src/importer/apply");
   const s = await runImport({ file: WORKBOOK, commit: true, connectionString: env.owner, operator: "test" });
   if (!s.committed) throw new Error(`test import failed: ${s.errors} errors`);

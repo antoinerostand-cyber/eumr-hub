@@ -439,7 +439,7 @@ test("year plan: what to launch each quarter of 2027, missing pilots, step Gantt
   await expect(page.locator(".plan-cards")).toContainText("Pilots missing");
   const q1 = page.locator("section.quarter[aria-label='Q1 2027']");
   await expect(q1).toContainText("15 to launch");
-  await expect(q1).toContainText("Find a solution (3)"); // 07.01, 09.04 and the new 15.02 (D49)
+  await expect(q1).toContainText("Find a solution (3)"); // 07.01, 09.04 and the new 15.02 (D53)
   await expect(q1.locator("li", { hasText: "15.01" })).toContainText("Obtain the Commission act");
   await expect(q1.locator("li", { hasText: "07.02" })).toContainText("no pilot linked");
   await expect(page.locator("figure[aria-label='Year plan 2027'] svg[role=img]")).toContainText("Pilot/test");

@@ -111,8 +111,11 @@ npx tsx scripts/remove-issues-2026-12.ts --commit   # issues #05 and #17 removed
 npx tsx scripts/review-2026-12-ogmp.ts --commit     # December review, OGMP reconciliation guidance (D42)
 npx tsx scripts/restructure-07-2026-12.ts --commit  # issue #07: 07.03 removed, 07.01 ↔ 07.02 swapped; #08, #09 renamed (D43)
 npx tsx scripts/retitle-questions-2026-12.ts --commit # clear question titles (D45)
+npx tsx scripts/sources-2026-12-december.ts --commit  # December sources and proposed links (D48; ExxonMobil R51, D49)
+npx tsx scripts/industry-2026-12.ts --commit          # industry review: sources, links, December reviews (D51)
+npx tsx scripts/restructure-2026-12-14.ts --commit    # taxonomy review of 14 Dec: renumbering, removals, titles, statuses (D52)
 npx tsx scripts/sources-2026-12-december.ts --commit  # December sources and proposed links (D48)
-npx tsx scripts/restructure-15-16-19-2026-12.ts --commit  # #15, #16, #19 restructured: 15.03 removed, new 15.02 and 19.03 (D49; run npm run db:migrate first)
+npx tsx scripts/restructure-15-16-19-2026-12.ts --commit  # #15, #16, #19 restructured: 15.03 removed, new 15.02 and 19.03 (D53; run npm run db:migrate first)
 ```
 
 ## The platform is the reference (Excel is an export)

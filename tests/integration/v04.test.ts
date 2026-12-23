@@ -23,9 +23,9 @@ async function review(email: string, code: string, values: Record<string, unknow
 }
 
 describe("v04 import and taxonomy migration", () => {
-  it("imported 22 issues and 66 questions; after the coal cutover and the removal of #05 and #17 (D41) and 07.03 (D43) and the restructuring of #15 and #19 (D49) oil & gas has 19 active issues, 55 active questions, three per issue except two for #07 and #15", async () => {
+  it("imported 22 issues and 66 questions; after the coal cutover and the removal of #05 and #17 (D41) and 07.03 (D43) and the restructuring of #15 and #19 (D53) oil & gas has 19 active issues, 55 active questions, three per issue except two for #07 and #15", async () => {
     const imported = await owner((c) => c.query(`select count(*)::int n from app.sub_issues s join app.records r on r.id = s.id where s.workspace = 'og' and s.taxonomy_version = 'v03' and r.source_row is not null`));
-    expect(imported.rows[0].n).toBe(56); // 66 − 6 questions of the removed issues − 07.03 − former 15.02, 15.03, 19.03 (D49; the new 15.02 and 19.03 are not imported)
+    expect(imported.rows[0].n).toBe(56); // 66 − 6 questions of the removed issues − 07.03 − former 15.02, 15.03, 19.03 (D53; the new 15.02 and 19.03 are not imported)
     const r = await owner((c) => c.query(`select i.code, count(*)::int n from app.sub_issues s join app.issues i on i.id = s.parent_issue_id
       where s.taxonomy_version = 'v03' and s.workspace = 'og' and s.active and i.active group by 1`));
     expect(r.rowCount).toBe(19);
@@ -46,7 +46,7 @@ describe("v04 import and taxonomy migration", () => {
     // 07.01 and 07.02 swapped (D43): accreditation is now 07.01, verifier capacity 07.02
     expect([m["07.01"], m["07.02"], m["07.03"], m["07.04"]]).toEqual(["07.02", "07.01", "07.01", undefined]);
     expect([m["16.01"], m["16.02"], m["16.04"], m["16.03"]]).toEqual(["16.01", "16.02", "16.02", "16.03"]);
-    expect([m["19.01"], m["19.02"], m["19.03"], m["19.04"]]).toEqual(["19.01", "19.02", "19.02", undefined]); // 19.04 removed with the former 19.03 (D49)
+    expect([m["19.01"], m["19.02"], m["19.03"], m["19.04"]]).toEqual(["19.01", "19.02", "19.02", undefined]); // 19.04 removed with the former 19.03 (D53)
     expect([m["15.01"], m["15.02"], m["15.03"]]).toEqual(["15.01", undefined, undefined]);
   });
 
@@ -83,10 +83,10 @@ describe("November 2026 baseline, full authorised scope", () => {
 
   it("reproduces the workbook's stage counts from stored records, then the oil & gas view without the questions moved to coal", async () => {
     // the imported November observations (66 in the v04 workbook) minus the 6 questions of the removed issues #05 and #17,
-    // 07.03 (D43) and the former 15.02, 15.03, 19.03 (D49)
+    // 07.03 (D43) and the former 15.02, 15.03, 19.03 (D53)
     const all = await owner((c) => c.query(`select impl_code, count(*)::int n from app.observations where workspace = 'og' and period = '2026-11' and is_current group by 1`));
     expect(Object.fromEntries(all.rows.map((x) => [x.impl_code, x.n]))).toEqual({ G: 1, D: 10, S: 26, P: 4, U: 15 });
-    // oil & gas view: 51 assessed + 4 questions not yet assessed (2 new in v04, the new 15.02 and 19.03 of D49)
+    // oil & gas view: 51 assessed + 4 questions not yet assessed (2 new in v04, the new 15.02 and 19.03 of D53)
     // single status scale (the more prudent of the former stage and verdict)
     expect(v.stageCounts).toEqual({ open: 2, candidate_solutions: 33, under_validation: 12, partially_resolved: 4, resolved: 0, X: 4 });
     expect(v.total).toBe(55);

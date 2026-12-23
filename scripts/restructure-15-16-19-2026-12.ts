@@ -1,6 +1,6 @@
 /**
  * Restructuring of oil & gas issues #15, #16 and #19 decided by the project owner on 23 Dec 2026 after discussion with
- * Thierry (decision D49; migration 025).
+ * Thierry (decision D53; migration 026).
  *  1. renames the three issues;
  *  2. #15 keeps two questions: 15.01 (procedure and evidence for country-level MRV equivalence) takes over the former 15.02
  *     and 15.03; 15.02 becomes a new question (criteria for robust equivalent verification). The former 15.02 and 15.03 are
@@ -25,12 +25,12 @@ loadEnv();
 const SYSTEM = "00000000-0000-0000-0000-000000000001";
 const DECIDED = "2026-12-23";
 
-export const ISSUE_TITLES_D49: [string, string][] = [
+export const ISSUE_TITLES_D53: [string, string][] = [
   ["15", "Non-EU country-level MRV equivalence"],
   ["16", "Member State implementation and enforcement"],
   ["19", "Registries to transfer information from producers to importers"],
 ];
-export const RETITLED_D49 = ["15.01", "15.02", "16.01", "16.02", "16.03", "19.01", "19.02", "19.03"];
+export const RETITLED_D53 = ["15.01", "15.02", "16.01", "16.02", "16.03", "19.01", "19.02", "19.03"];
 
 /** Former questions whose source and solution links move to another question before deletion. */
 const LINKS_MOVE_TO: Record<string, string> = { "15.02": "15.01", "15.03": "15.01" };
@@ -49,9 +49,9 @@ export const WORDING_15_01 =
 
 /** Proposed links created by this decision (own import keys, so that the archived links of the former questions never block them). */
 const ACT_LINKS: { act: string; code: string; rationale: string }[] = [
-  { act: "ia-robust-verification", code: "15.02", rationale: "Criteria for robust equivalent verification (D49)." },
-  { act: "ia-information-transfer", code: "19.01", rationale: "Registry data structures aligned with the information to transfer (D49)." },
-  { act: "ia-information-transfer", code: "19.02", rationale: "One certificate attached to each imported volume (D49)." },
+  { act: "ia-robust-verification", code: "15.02", rationale: "Criteria for robust equivalent verification (D53)." },
+  { act: "ia-information-transfer", code: "19.01", rationale: "Registry data structures aligned with the information to transfer (D53)." },
+  { act: "ia-information-transfer", code: "19.02", rationale: "One certificate attached to each imported volume (D53)." },
 ];
 const DEADLINE_LINKS: { code: string; article: string; why: string }[] = [
   { code: "15.02", article: "Art. 28(5)", why: "the Commission act on sufficiently robust (equivalent) verification is due 31 Dec 2027" },
@@ -81,20 +81,22 @@ export async function restructure151619(connectionString: string, commit: boolea
         "select id, parent_issue_id, lead_community_id from app.sub_issues where workspace = 'og' and code = $1 and taxonomy_version = 'v03' and active", [code])).rows[0];
 
     // 1. issue titles
-    for (const [code, title] of ISSUE_TITLES_D49) {
+    for (const [code, title] of ISSUE_TITLES_D53) {
       const r = await c.query("update app.issues set title = $2 where workspace = 'og' and code = $1 and title <> $2 returning id", [code, title]);
       if (r.rowCount) { await c.query("update app.records set locally_modified = true where id = $1", [r.rows[0].id]); report.push(`renamed issue ${code} → ${title}`); }
       else report.push(`kept    title of issue ${code}`);
     }
 
     // 2–3. former questions (imported from the workbook: import key v03|<code>), moved links, deletion
-    const removed = (await c.query<{ code: string; legacy_codes: string[] }>(
-      "select code, legacy_codes from app.removed_questions where workspace = 'og' and removed_on = $1 order by code", [DECIDED])).rows;
-    if (!removed.length) throw new Error("Migration 025 not applied: run npm run db:migrate first.");
+    const removed = (await c.query<{ code: string; legacy_codes: string[]; applied_at: string | null }>(
+      "select code, legacy_codes, applied_at from app.removed_questions where workspace = 'og' and removed_on = $1 order by code", [DECIDED])).rows;
+    if (!removed.length) throw new Error("Migration 026 not applied: run npm run db:migrate first.");
     for (const r of removed) {
+      if (r.applied_at) { report.push(`kept    former ${r.code} (already removed)`); continue; }
+      // the removal is applied once (applied_at, migration 025): afterwards the code belongs to the new question
+      await c.query("update app.removed_questions set applied_at = now() where workspace = 'og' and code = $1", [r.code]);
       const former = (await c.query<{ id: string }>(
-        `select s.id from app.sub_issues s join app.records rec on rec.id = s.id
-          where s.workspace = 'og' and s.code = $1 and s.taxonomy_version = 'v03' and rec.import_key = $2`, [r.code, `v03|${r.code}`])).rows[0]?.id;
+        "select id from app.sub_issues where workspace = 'og' and code = $1 and taxonomy_version = 'v03'", [r.code])).rows[0]?.id;
       const legacy = (await c.query<{ id: string }>("select id from app.sub_issues where workspace = 'og' and taxonomy_version = 'v02' and code = any($1)", [r.legacy_codes])).rows.map((x) => x.id);
       if (!former && !legacy.length) { report.push(`kept    former ${r.code} (already removed)`); continue; }
       const target = LINKS_MOVE_TO[r.code] ? await active(LINKS_MOVE_TO[r.code]) : undefined;
@@ -123,7 +125,7 @@ export async function restructure151619(connectionString: string, commit: boolea
     }
 
     // 4. titles
-    for (const code of RETITLED_D49) {
+    for (const code of RETITLED_D53) {
       const q = await active(code);
       const title = titles.get(code);
       if (!q || !title) { report.push(`MISSING question ${code}`); continue; }
@@ -167,7 +169,7 @@ export async function restructure151619(connectionString: string, commit: boolea
       if ((await c.query("select 1 from app.question_deadlines where sub_issue_id = $1 and deadline_id = $2", [q.id, d])).rowCount) continue;
       const id = await envelope("question_deadlines", key, false);
       await c.query("insert into app.question_deadlines(id, sub_issue_id, deadline_id, rationale) values ($1,$2,$3,$4)",
-        [id, q.id, d, `Proposed deadline (2026-12-23, D49), to validate: ${l.why}.`]);
+        [id, q.id, d, `Proposed deadline (2026-12-23, D53), to validate: ${l.why}.`]);
       report.push(`linked  ${l.code} → deadline ${l.article}`);
     }
 

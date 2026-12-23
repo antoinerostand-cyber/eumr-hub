@@ -1,4 +1,4 @@
--- 025 Issues #15, #16 and #19 restructured by decision of the project owner (23 Dec 2026, D49, after discussion with
+-- 026 Issues #15, #16 and #19 restructured by decision of the project owner (23 Dec 2026, D53, after discussion with
 -- Thierry). 15.03 is removed (its content moves to 15.01). The former 15.02 and 19.03 are removed and replaced by new
 -- questions with the same codes and a new subject; the importer skips the former questions (v03 code and the legacy v02
 -- codes that only map to them) and everything that depends on them.

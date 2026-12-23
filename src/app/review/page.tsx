@@ -22,7 +22,7 @@ export default async function ReviewPage() {
   return (
     <>
       <h1>Review queue</h1>
-      <p className="card"><strong>Proposals to validate</strong> (links between questions and solutions, pilots or evidence; new solution records): <Link href="/review/proposals">open the validation screen →</Link></p>
+      <p className="card"><strong>Proposals to validate</strong> (links between questions and solutions, pilots, evidence, sources or deadlines; new solution records): <Link href="/review/proposals">open the validation screen →</Link></p>
       <p className="lede">Only records you are authorised to see appear here. Reviewer decisions (review status) are kept separate from contributor disclosure permissions and from publication. Challenges never overwrite an assessment; disagreement can be documented.</p>
       <h2>Challenges ({challenges.length})</h2>
       {challenges.length ? (
