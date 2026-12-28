@@ -58,6 +58,7 @@ export function safeError(e: unknown): string {
   if (code === "23505") return "This link or record already exists.";
   if (code === "42501") return "You are not authorised to perform this action.";
   if (code === "23514") return "A value failed validation.";
+  if (code === "EUM01") return (e as Error).message; // rule of the change-proposal functions, written for the user
   if (code === "23503") return "A referenced record is not available.";
   const msg = (e as Error).message ?? "";
   if (/manage permission|not authorised|role required|two distinct|derived-publication|append-only|immutable|publication state/i.test(msg)) return msg.replace(/^.*?ERROR:\s*/, "");

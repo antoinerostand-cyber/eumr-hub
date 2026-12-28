@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireUser } from "@/lib/auth";
+import { isCommittee, requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
 import { loadVocab, label } from "@/lib/vocab";
 import { Access, Empty, fmtDate } from "@/components/ui";
@@ -23,6 +23,7 @@ export default async function ReviewPage() {
     <>
       <h1>Review queue</h1>
       <p className="card"><strong>Proposals to validate</strong> (links between questions and solutions, pilots, evidence, sources or deadlines; new solution records): <Link href="/review/proposals">open the validation screen →</Link></p>
+      {isCommittee(user) && <p className="card"><strong>Change proposals</strong> (new wording or status suggested by contributors, decided each month): <Link href="/committee">open the committee page →</Link></p>}
       <p className="lede">Only records you are authorised to see appear here. Reviewer decisions (review status) are kept separate from contributor disclosure permissions and from publication. Challenges never overwrite an assessment; disagreement can be documented.</p>
       <h2>Challenges ({challenges.length})</h2>
       {challenges.length ? (

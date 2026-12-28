@@ -6,7 +6,7 @@ import { sha256 } from "./passwords";
 
 export const SESSION_COOKIE = "eumr_session";
 
-export type Role = "admin" | "coordinator" | "researcher" | "reviewer" | "publisher" | "contributor" | "importer";
+export type Role = "admin" | "coordinator" | "researcher" | "reviewer" | "publisher" | "contributor" | "importer" | "proposer" | "committee";
 export type CurrentUser = { id: string; email: string; displayName: string; affiliation: string | null; roles: Role[] };
 
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -41,6 +41,10 @@ export async function requireRole(role: Role): Promise<CurrentUser> {
 export const hasRole = (u: CurrentUser | null, r: Role) => !!u && u.roles.includes(r);
 export const canCreate = (u: CurrentUser | null) =>
   !!u && u.roles.some((r) => ["researcher", "coordinator", "reviewer", "publisher", "contributor"].includes(r));
+
+/** Same rules as app.is_committee() and app.can_propose() in the database, which enforces them. */
+export const isCommittee = (u: CurrentUser | null) => hasRole(u, "committee") || hasRole(u, "coordinator");
+export const canPropose = (u: CurrentUser | null) => hasRole(u, "proposer") || isCommittee(u) || canCreate(u);
 
 /** Simple in-memory login throttle (single-instance prototype; see docs/operations.md). */
 const attempts = new Map<string, { n: number; first: number }>();

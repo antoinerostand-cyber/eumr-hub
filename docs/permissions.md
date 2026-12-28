@@ -7,6 +7,8 @@
 - **Roles are capabilities, not content access.** `admin` manages accounts/groups/roles; `coordinator`
   manages group membership and vocabularies; `researcher/reviewer/contributor/publisher` may create
   records; `publisher` may publish; `importer` sees import logs. None grants reading any record.
+- **Proposing and deciding** (D54): `proposer` may submit change proposals and `committee` may read them and give an
+  opinion, only on content they can read. Only a `coordinator` records decisions, through `app.decide_proposal()`. A proposal is visible to its author and the committee only.
 - **Affiliation and community membership grant nothing.** Same-organisation colleagues have no implicit access.
 - **Links are records.** A link (e.g. evidence ↔ issue) has its own permissions and is visible only if
   the link and both endpoints are readable. Derived content cannot broaden access.

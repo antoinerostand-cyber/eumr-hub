@@ -8,6 +8,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { switchWorkspace, withUser, type Db } from "@/lib/db";
 import { isPeriod, observationsFor, RANK } from "@/lib/monthly";
+import { monthPile } from "@/lib/changeProposals";
 import { createRecord, insertRow, safeError, type Sharing } from "@/lib/records";
 
 const str = (f: FormData, k: string) => { const v = f.get(k); return typeof v === "string" ? v.trim() : ""; };
@@ -42,6 +43,8 @@ export async function closeMonth(form: FormData) {
       const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy() and workspace = app.current_ws() and active`)).rows[0].count);
       const reviewed = [...(await observationsFor(db, period)).values()].filter((o) => !!o.readiness).length;
       if (reviewed < total && str(form, "confirm_partial") !== "yes") return `Only ${reviewed}/${total} questions reviewed. Tick “close with partial coverage” to confirm.`;
+      const undecided = (await monthPile(db, period)).pile.length;
+      if (undecided && str(form, "confirm_pending") !== "yes") return `${undecided} proposal(s) of this month have not been decided. Decide on them on the Committee page, or tick “move to next month” to confirm.`;
       const r = await db.query(`update app.review_months set status = 'closed', note = coalesce(note, '') || $2 where period = $1 and workspace = app.current_ws() and status = 'draft'`,
         [period, reviewed < total ? ` Closed with partial coverage (${reviewed}/${total}).` : ""]);
       return r.rowCount ? "" : "Only coordinators can close a month.";
