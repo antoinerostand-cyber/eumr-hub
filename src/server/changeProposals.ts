@@ -80,3 +80,10 @@ export async function setCommitteeDates(form: FormData) {
   revalidatePath("/", "layout");
   redirect(to("/committee", { month: period, ...(error || !n ? { error: error ?? "Only coordinators can set the dates of an open month." } : { done: "dates" }) }));
 }
+
+export async function giveOpinion(form: FormData) {
+  const id = str(form, "id"), period = str(form, "period");
+  const error = UUID.test(id) ? await attempt((db) => db.query("select app.give_opinion($1,$2,$3)", [id, str(form, "stance"), str(form, "comment")])) : "Nothing selected.";
+  revalidatePath("/", "layout");
+  redirect(to("/committee", { month: period, ...(error ? { error } : { done: "opinion" }) }));
+}

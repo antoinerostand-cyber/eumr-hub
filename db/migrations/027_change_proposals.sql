@@ -1,6 +1,6 @@
 -- 027 Change proposals and monthly validation committee (D54).
 -- A person allowed to propose suggests a new value for one field of a question or an issue; nothing changes until
--- the committee decides. Proposals on the same field are stacked and settled in a review month, before it is closed.
+-- a coordinator records the committee's decision; members give their opinion. Proposals on the same field are stacked and settled in a review month, before it is closed.
 -- Tables are read-only for the application role: every write goes through the functions below, which check the
 -- caller's rights, so a proposal or a decision can never be edited afterwards.
 
@@ -9,7 +9,9 @@ alter table app.role_grants drop constraint role_grants_role_check;
 alter table app.role_grants add constraint role_grants_role_check
   check (role in ('admin','coordinator','researcher','reviewer','publisher','contributor','importer','proposer','committee'));
 
--- the composition of the committee is deliberately open: coordinators, plus anyone given the role "committee"
+-- the composition of the committee is deliberately open: coordinators, plus anyone given the role "committee".
+-- Members see the pile and give an opinion; only coordinators record decisions, because a decision changes content
+-- that a member may not be allowed to edit.
 create function app.is_committee() returns boolean language sql stable as $$
   select app.has_role('committee') or app.has_role('coordinator')
 $$;
@@ -70,15 +72,32 @@ create table app.proposal_decisions (
 create index proposal_decisions_proposal_idx on app.proposal_decisions(proposal_id);
 create index proposal_decisions_month_idx on app.proposal_decisions(workspace, period);
 
+create table app.proposal_opinions (
+  proposal_id uuid not null references app.change_proposals(id),
+  member_id uuid not null references app.users(id),
+  stance text not null check (stance in ('for','against','unsure')),
+  comment text,
+  updated_at timestamptz not null default now(),
+  primary key (proposal_id, member_id)
+);
+
 alter table app.change_proposals enable row level security;
+alter table app.proposal_opinions enable row level security;
 alter table app.proposal_decisions enable row level security;
--- the author sees their own proposals; the committee sees those on content it may read; nobody else sees any
+-- the author sees their own proposals; the committee sees those on content it may read; nobody else sees any.
+-- When the target has been deleted its access rights are unknown, so only coordinators (and the author) still see it.
+create function app.sees_target(p_target uuid) returns boolean language sql stable as $$
+  select case when p_target is null then app.has_role('coordinator') else app.is_committee() and app.can_read(p_target) end
+$$;
 create policy change_proposals_select on app.change_proposals for select using (
   app.is_active_user() and (author_id = app.current_user_id()
-    or (app.is_committee() and app.can_read_opt(coalesce(question_id, issue_id)))));
+    or app.sees_target(coalesce(question_id, issue_id))));
 create policy proposal_decisions_select on app.proposal_decisions for select using (
   exists (select 1 from app.change_proposals p where p.id = proposal_id));
-grant select on app.change_proposals, app.proposal_decisions to :app_role;
+-- opinions stay inside the committee
+create policy proposal_opinions_select on app.proposal_opinions for select using (
+  app.is_committee() and exists (select 1 from app.change_proposals p where p.id = proposal_id));
+grant select on app.change_proposals, app.proposal_decisions, app.proposal_opinions to :app_role;
 
 -- ------------------------------------------------------------------ helpers
 -- fields that can be proposed (same lists as src/lib/changeProposals.ts, checked by a test)
@@ -123,6 +142,7 @@ create function app.check_proposed_value(p_field text, p_value text) returns voi
 begin
   if app.norm_text(p_value) is null then raise exception 'Enter the proposed text.' using errcode = 'EUM01'; end if;
   if length(p_value) > 20000 then raise exception 'The text is too long.' using errcode = 'EUM01'; end if;
+  if p_field = 'title' and p_value ~ '[\r\n]' then raise exception 'A title must fit on one line.' using errcode = 'EUM01'; end if;
   if p_field = 'readiness' and p_value not in ('open','candidate_solutions','under_validation','partially_resolved','resolved') then
     raise exception 'Choose a status from the list.' using errcode = 'EUM01';
   end if;
@@ -170,7 +190,23 @@ begin
   perform app.log_event('proposal.withdraw', 'change_proposals', null, jsonb_build_object('code', c));
 end $$;
 
--- ------------------------------------------------------------------ decide
+-- ------------------------------------------------------------------ opinion of a committee member (one each, can be changed)
+create function app.give_opinion(p_id uuid, p_stance text, p_comment text) returns void
+language plpgsql security definer set search_path = app, pg_temp as $$
+declare p app.change_proposals;
+begin
+  if not app.is_active_user() or not app.is_committee() then raise exception 'Only the committee can give an opinion.' using errcode = 'EUM01'; end if;
+  select * into p from app.change_proposals where id = p_id for share;
+  if p.id is null or not app.sees_target(coalesce(p.question_id, p.issue_id)) then raise exception 'This proposal is not available.' using errcode = 'EUM01'; end if;
+  if p.status <> 'pending' then raise exception 'This proposal has already been settled.' using errcode = 'EUM01'; end if;
+  if p.author_id = app.current_user_id() then raise exception 'You wrote this proposal: the opinion must come from someone else.' using errcode = 'EUM01'; end if;
+  if p_stance is null or p_stance not in ('for','against','unsure') then raise exception 'Choose an opinion.' using errcode = 'EUM01'; end if;
+  if length(p_comment) > 20000 then raise exception 'The text is too long.' using errcode = 'EUM01'; end if;
+  insert into app.proposal_opinions(proposal_id, member_id, stance, comment) values (p_id, app.current_user_id(), p_stance, app.norm_text(p_comment))
+  on conflict (proposal_id, member_id) do update set stance = excluded.stance, comment = excluded.comment, updated_at = now();
+end $$;
+
+-- ------------------------------------------------------------------ decide (coordinators only)
 -- p_decision: accept | reject | defer. p_final: text retained by the committee (differs from the proposal = amended).
 -- p_expected: md5 of the current value the committee was looking at, so a later edit is never overwritten unseen.
 -- p_merge: other pending proposals on the same field that this decision also settles.
@@ -181,18 +217,15 @@ declare
   p app.change_proposals; m app.change_proposals; me uuid := app.current_user_id(); reason text := app.norm_text(p_reason);
   target uuid; cur text; final text; outcome text; mid uuid; o app.observations; prev app.observations; rid uuid; note text;
 begin
-  if not app.is_active_user() or not app.is_committee() then raise exception 'Only the committee can decide on proposals.' using errcode = 'EUM01'; end if;
+  if not app.is_active_user() or not app.has_role('coordinator') then raise exception 'Only a coordinator can record the decisions of the committee.' using errcode = 'EUM01'; end if;
   if p_decision is null or p_decision not in ('accept','reject','defer') then raise exception 'Unknown decision.' using errcode = 'EUM01'; end if;
   if reason is null then raise exception 'Give the reason for the decision: its author will read it.' using errcode = 'EUM01'; end if;
   select * into p from app.change_proposals where id = p_id for update;
   target := coalesce(p.question_id, p.issue_id);
   if p.id is null or not app.can_read_opt(target) then raise exception 'This proposal is not available.' using errcode = 'EUM01'; end if;
   if p.status <> 'pending' then raise exception 'This proposal has already been settled.' using errcode = 'EUM01'; end if;
-  if p.author_id = me and not app.has_role('coordinator') then
-    raise exception 'You wrote this proposal: another committee member or a coordinator must decide.' using errcode = 'EUM01';
-  end if;
-  if p_fast_track and not (p.minor and app.has_role('coordinator')) then
-    raise exception 'Only a coordinator can settle a minor correction outside the meeting.' using errcode = 'EUM01';
+  if p_fast_track and not p.minor then
+    raise exception 'Only a minor correction can be settled outside the meeting.' using errcode = 'EUM01';
   end if;
   -- the lock makes a decision and the closing of its month exclude each other
   perform 1 from app.review_months where workspace = p.workspace and period = p_period and status = 'draft' for share;
@@ -220,6 +253,7 @@ begin
           update app.observations set readiness = final, movement_note = concat_ws(E'\n', app.norm_text(movement_note), note),
                  sources = nullif(concat_ws(E'\n', app.norm_text(sources), p.sources), '') where id = o.id;
         else
+          -- setting, next step and sources are carried over; "what we observed" is left to the reviewer
           select * into prev from app.observations where sub_issue_id = target and period < p_period and is_current and readiness is not null and app.can_read(id)
            order by period desc limit 1;
           rid := gen_random_uuid();
@@ -227,7 +261,8 @@ begin
           insert into app.record_permissions(record_id, group_id, level, granted_by)
             select rid, g.id, case g.slug when 'coordinators' then 3 else 2 end, me from app.groups g where g.slug in ('core-research-team','coordinators');
           insert into app.observations(id, period, sub_issue_id, readiness, change_kind, setting, observed_milestone, next_milestone, sources, review_date, movement_note)
-          values (rid, p_period, target, final, 'no_new_evidence', prev.setting, p.rationale, prev.next_milestone, p.sources, (now() at time zone 'Europe/Paris')::date, note);
+          values (rid, p_period, target, final, 'no_new_evidence', prev.setting, null, prev.next_milestone,
+                  nullif(concat_ws(E'\n', app.norm_text(prev.sources), p.sources), ''), (now() at time zone 'Europe/Paris')::date, note);
         end if;
       elsif p.question_id is not null then
         execute format('update app.sub_issues set %I = $1 where id = $2', p.field) using final, target;
@@ -242,9 +277,6 @@ begin
       select * into m from app.change_proposals where id = mid for update;
       if m.id is null or m.id = p.id or m.status <> 'pending' or m.field <> p.field or coalesce(m.question_id, m.issue_id) is distinct from target then
         raise exception 'Only pending proposals on the same field can be settled together.' using errcode = 'EUM01';
-      end if;
-      if m.author_id = me and not app.has_role('coordinator') then
-        raise exception 'You wrote % yourself: another committee member or a coordinator must decide.', m.code using errcode = 'EUM01';
       end if;
       update app.change_proposals set status = 'merged' where id = m.id;
       insert into app.proposal_decisions(proposal_id, workspace, period, decision, reason, before_value, final_value, merged_into, fast_track, own_proposal, decided_by)
@@ -281,7 +313,10 @@ language sql stable security definer set search_path = app, pg_temp as $$
     join app.review_months m on m.workspace = d.workspace and m.period = d.period
     left join app.sub_issues q on q.id = p.question_id left join app.issues i on i.id = p.issue_id
    where d.period = p_period and d.workspace = app.current_ws() and d.decision in ('accepted','amended')
-     and app.can_read(coalesce(p.question_id, p.issue_id)) and (m.status = 'closed' or app.sees_draft_months())
+     and app.can_read(coalesce(p.question_id, p.issue_id))
+     -- a status is shown only to those who may read the reviews it comes from
+     and (p.field <> 'readiness' or not exists (select 1 from app.observations o where o.sub_issue_id = p.question_id and o.period <= d.period and not app.can_read(o.id)))
+     and (m.status = 'closed' or app.sees_draft_months())
    order by 2, d.decided_at
 $$;
 

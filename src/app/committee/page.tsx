@@ -3,13 +3,14 @@ import { hasRole, isCommittee, requireUser } from "@/lib/auth";
 import { requestWorkspace, withUser } from "@/lib/db";
 import { choicesFor, committeeMonths, fieldLabel, fingerprint, monthPile, stacks, targetHref, type ChangeProposal, type Stack } from "@/lib/changeProposals";
 import { stageTerms } from "@/lib/monthly";
-import { markProposalDone, setCommitteeDates } from "@/server/changeProposals";
+import { giveOpinion, markProposalDone, setCommitteeDates } from "@/server/changeProposals";
 import { MonthPicker } from "@/components/MonthPicker";
 import { Changed, DecisionBadge, FieldValue } from "@/components/proposals";
 import { DecisionForm } from "@/components/proposalForms";
 import { Empty, SourceList, type SP } from "@/components/ui";
 
-const DONE: Record<string, string> = { accept: "Accepted.", reject: "Recorded: not retained.", defer: "Postponed to the next month.", carried: "Marked as carried out.", dates: "Dates saved." };
+const DONE: Record<string, string> = { accept: "Accepted.", reject: "Recorded: not retained.", defer: "Postponed to the next month.", carried: "Marked as carried out.", dates: "Dates saved.", opinion: "Opinion saved." };
+const STANCE = { for: "In favour", against: "Against", unsure: "Unsure" } as const;
 
 export default async function CommitteePage({ searchParams }: { searchParams: Promise<SP> }) {
   const user = await requireUser();
@@ -41,16 +42,26 @@ export default async function CommitteePage({ searchParams }: { searchParams: Pr
         <dt>Why</dt><dd style={{ whiteSpace: "pre-wrap" }}>{p.rationale}</dd>
         <dt>Sources</dt><dd><SourceList text={p.sources} /></dd>
         <dt>Interest declared</dt><dd>{p.interest ?? <span className="unknown">none declared</span>}</dd>
+        {p.opinions.length > 0 && <><dt>Opinions</dt><dd>{p.opinions.map((o) => <div key={o.member_id}><strong>{STANCE[o.stance]}</strong> · {o.member}{o.comment && <span style={{ whiteSpace: "pre-wrap" }}> — {o.comment}</span>}</div>)}</dd></>}
         {p.decisions.map((d) => <div key={d.id} style={{ display: "contents" }}><dt>Decision {d.decided_at}</dt><dd><DecisionBadge d={d} /> {d.reason}</dd></div>)}
       </dl>
       {p.targetId && p.field !== "other" && fingerprint(p.base_value) !== fingerprint(s.current) && <p className="notice">The current value has changed since this proposal was written. The marks above compare it with today’s value.</p>}
-      {open && (p.author_id === user.id && !coordinator ? <p className="small muted">You wrote this proposal: another member decides.</p> : (
+      {open && p.author_id !== user.id && (() => { const mine = p.opinions.find((o) => o.member_id === user.id); return (
+        <details className="no-print"><summary>{mine ? "Change my opinion" : "Give my opinion"}</summary>
+          <form action={giveOpinion} className="decision-form">
+            <input type="hidden" name="id" value={p.id} /><input type="hidden" name="period" value={period} />
+            <div className="checks">{Object.entries(STANCE).map(([v, l]) => <label key={v}><input type="radio" name="stance" value={v} required defaultChecked={mine?.stance === v} /> {l}</label>)}</div>
+            <div className="field"><label htmlFor={`op-${p.id}`}>Comment (seen by the committee only)</label><textarea id={`op-${p.id}`} name="comment" defaultValue={mine?.comment ?? ""} /></div>
+            <div className="actions"><button type="submit" className="secondary">Save my opinion</button></div>
+          </form>
+        </details>); })()}
+      {open && coordinator && (
         <details className="no-print"><summary>Decide on {p.code}</summary>
           {p.author_id === user.id && <p className="small muted">You wrote this proposal. The decision will be marked as taken by its author.</p>}
           <DecisionForm key={`${p.id}-${fingerprint(s.current)}`} id={p.id} period={period} field={p.field} proposed={p.proposed_value} expected={fingerprint(s.current)} choices={choicesFor(p.field, t)}
-            others={p.field === "other" ? [] : s.items.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, code: x.code }))} canFastTrack={p.minor && coordinator} acceptable={!!p.targetId} />
+            others={p.field === "other" ? [] : s.items.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, code: x.code }))} canFastTrack={p.minor} acceptable={!!p.targetId} />
         </details>
-      ))}
+      )}
     </article>
   );
   const Stacks = ({ list }: { list: Stack[] }) => list.map((s, k) => (
@@ -65,7 +76,7 @@ export default async function CommitteePage({ searchParams }: { searchParams: Pr
   return (
     <>
       <h1>Committee — {wsName}, {period} <span className={`badge ${open ? "warn" : "internal"}`}>{open ? "open" : "closed"}</span></h1>
-      <p className="lede">Proposals to settle before the monthly report, grouped by question and by item. Accepting one applies it at once. <Link href="/help">How it works</Link></p>
+      <p className="lede">Proposals to settle before the monthly report, grouped by question and by item. {coordinator ? "Accepting one applies it at once." : "Give your opinion on each; a coordinator records the decisions."} <Link href="/help">How it works</Link></p>
       <MonthPicker months={months} current={period} action="/committee" />
       {sp.done && <p className="flash ok" role="status">{DONE[String(sp.done)] ?? "Saved."}</p>}
       {sp.error && <p className="flash err" role="alert">{String(sp.error)}</p>}

@@ -1,6 +1,6 @@
 /**
  * Change proposals (D54): anyone allowed to propose suggests a new value for one field of a question or an issue;
- * the committee settles the pile of the month before it is closed. Everything is read under RLS (authors see their
+ * the committee gives its opinion and a coordinator records the decisions before the month is closed. Everything is read under RLS (authors see their
  * own proposals, the committee sees all those on content it may read); writes go through database functions only.
  */
 import crypto from "node:crypto";
@@ -38,10 +38,11 @@ export type Decision = {
   id: string; period: string; decision: "accepted" | "amended" | "merged" | "rejected" | "deferred"; reason: string; final_value: string | null; before_value: string | null;
   fast_track: boolean; own_proposal: boolean; decided_at: string; decided_by: string | null; done: boolean;
 };
+export type Opinion = { member_id: string; member: string | null; stance: "for" | "against" | "unsure"; comment: string | null };
 export type ChangeProposal = {
   id: string; code: string; workspace: string; kind: TargetKind; targetId: string | null; targetCode: string; targetTitle: string; field: string;
   base_value: string | null; proposed_value: string; rationale: string; sources: string | null; interest: string | null; minor: boolean;
-  status: "pending" | "accepted" | "merged" | "rejected" | "withdrawn"; author_id: string; author: string | null; submitted: string; decisions: Decision[];
+  status: "pending" | "accepted" | "merged" | "rejected" | "withdrawn"; author_id: string; author: string | null; submitted: string; decisions: Decision[]; opinions: Opinion[];
 };
 
 const SELECT = `select p.id, p.code, p.workspace, case when p.issue_id is not null or p.target_code !~ '\\.' then 'issue' else 'question' end as kind,
@@ -50,7 +51,9 @@ const SELECT = `select p.id, p.code, p.workspace, case when p.issue_id is not nu
     to_char(p.created_at at time zone 'Europe/Paris', 'YYYY-MM-DD') as submitted,
     coalesce((select jsonb_agg(jsonb_build_object('id', d.id, 'period', d.period, 'decision', d.decision, 'reason', d.reason, 'final_value', d.final_value, 'before_value', d.before_value,
         'fast_track', d.fast_track, 'own_proposal', d.own_proposal, 'decided_at', to_char(d.decided_at at time zone 'Europe/Paris', 'YYYY-MM-DD'), 'decided_by', du.display_name, 'done', d.done_at is not null) order by d.decided_at)
-      from app.proposal_decisions d left join app.users du on du.id = d.decided_by where d.proposal_id = p.id), '[]') as decisions
+      from app.proposal_decisions d left join app.users du on du.id = d.decided_by where d.proposal_id = p.id), '[]') as decisions,
+    coalesce((select jsonb_agg(jsonb_build_object('member_id', x.member_id, 'member', xu.display_name, 'stance', x.stance, 'comment', x.comment) order by xu.display_name)
+      from app.proposal_opinions x left join app.users xu on xu.id = x.member_id where x.proposal_id = p.id), '[]') as opinions
   from app.change_proposals p left join app.users u on u.id = p.author_id
   left join app.sub_issues q on q.id = p.question_id left join app.issues i on i.id = p.issue_id`;
 

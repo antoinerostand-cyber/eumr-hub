@@ -515,8 +515,13 @@ test("change proposals: a contributor proposes, the committee decides, the month
   const stack = page.locator(".proposal-stack", { hasText: "Success criterion" });
   await expect(stack.locator(".proposal-card")).toHaveCount(2);
   await expect(stack.locator("ins").first()).toContainText("SYNTHETIC addition one.");
+  await stack.locator(".proposal-card").first().locator("summary", { hasText: "Give my opinion" }).click();
+  await stack.locator(".proposal-card").first().locator("input[value=for]").check();
+  await stack.locator(".proposal-card").first().locator("button:has-text('Save my opinion')").click();
+  await expect(page.locator(".flash.ok")).toContainText("Opinion saved");
   const first = stack.locator(".proposal-card").first();
-  await first.locator("summary").click();
+  await expect(first).toContainText("In favour · Demo Coordinator");
+  await first.locator("summary", { hasText: "Decide on" }).click();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: "docs/screenshots/committee.png", fullPage: true });
   await first.locator("textarea[name=final]").fill(`${original} SYNTHETIC wording retained.`);

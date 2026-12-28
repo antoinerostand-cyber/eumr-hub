@@ -12,7 +12,7 @@ const EN = (
       <li><strong>Propose.</strong> Open a question or an issue, choose “Propose a change”, pick the item, and give the new value, the reason and your sources. Nothing changes in the register.</li>
       <li><strong>Stack.</strong> Proposals on the same item are kept together, side by side with its current value. Several people can propose different things.</li>
       <li><strong>Deadline.</strong> Proposals received by the deadline (by default 7 days before the meeting) are decided this month. Later ones wait for the next month.</li>
-      <li><strong>Decide.</strong> The committee accepts, does not retain, or postpones each proposal, always with a reason. It can change the wording, and settle several proposals with one decision.</li>
+      <li><strong>Decide.</strong> Members give their opinion on the Committee page. After discussion, a coordinator records the decision: accepted, not retained or postponed, always with a reason. The committee can change the wording, and settle several proposals with one decision.</li>
       <li><strong>Report.</strong> The month is closed and the monthly report is produced, with a section “Changes validated this month”.</li>
     </ol>
     <h2>What can be proposed</h2>
@@ -32,7 +32,7 @@ const EN = (
     <ul>
       <li>Authors see their own proposals and the decisions on them. Committee members see all proposals and who wrote them. Other readers see only the accepted changes, without the author’s name.</li>
       <li>The committee is made up of the coordinators and of anyone given the role “committee”. It can be a single person.</li>
-      <li>Members do not decide on their own proposals. A coordinator can, and the decision is then marked as such.</li>
+      <li>Members give opinions, seen by the committee only. Only coordinators record decisions. A decision on the coordinator’s own proposal is marked as such.</li>
       <li>Authors are asked to declare any interest. The committee sees it.</li>
     </ul>
     <p className="small muted">No e-mail is sent: decisions are read here. Links between records and new solutions prepared by the research team are validated separately, under Review.</p>
@@ -47,7 +47,7 @@ const FR = (
       <li><strong>Proposer.</strong> Ouvrez une question ou un sujet, cliquez sur « Propose a change », choisissez l’élément, puis donnez la nouvelle valeur, la raison et vos sources. Rien ne change dans le registre.</li>
       <li><strong>Empiler.</strong> Les propositions sur un même élément sont regroupées, en regard de sa valeur actuelle. Plusieurs personnes peuvent proposer des choses différentes.</li>
       <li><strong>Date limite.</strong> Les propositions reçues avant la date limite (par défaut 7 jours avant la réunion) sont tranchées ce mois-ci. Les suivantes attendent le mois d’après.</li>
-      <li><strong>Décider.</strong> Le comité accepte, ne retient pas ou reporte chaque proposition, toujours avec une raison. Il peut modifier le texte, et régler plusieurs propositions par une seule décision.</li>
+      <li><strong>Décider.</strong> Les membres donnent leur avis dans la page « Committee ». Après discussion, un coordinateur enregistre la décision : acceptée, non retenue ou reportée, toujours avec une raison. Le comité peut modifier le texte, et régler plusieurs propositions par une seule décision.</li>
       <li><strong>Publier.</strong> Le mois est clos et le rapport mensuel est produit, avec une rubrique « Changes validated this month ».</li>
     </ol>
     <h2>Ce que l’on peut proposer</h2>
@@ -67,7 +67,7 @@ const FR = (
     <ul>
       <li>L’auteur voit ses propositions et les décisions prises. Les membres du comité voient toutes les propositions et leurs auteurs. Les autres lecteurs ne voient que les changements acceptés, sans le nom de l’auteur.</li>
       <li>Le comité réunit les coordinateurs et toute personne ayant le rôle « committee ». Il peut se réduire à une seule personne.</li>
-      <li>Un membre ne décide pas de ses propres propositions. Un coordinateur le peut, et la décision est alors signalée comme telle.</li>
+      <li>Les membres donnent des avis, visibles du seul comité. Seuls les coordinateurs enregistrent les décisions. Une décision sur la propre proposition du coordinateur est signalée comme telle.</li>
       <li>Les auteurs sont invités à déclarer leurs intérêts. Le comité les voit.</li>
     </ul>
     <p className="small muted">Aucun e-mail n’est envoyé : les décisions se lisent ici. Les liens entre fiches et les nouvelles solutions préparés par l’équipe de recherche se valident à part, dans « Review ».</p>

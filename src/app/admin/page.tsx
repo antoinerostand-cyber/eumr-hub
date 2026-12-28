@@ -40,7 +40,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <fieldset><legend className="small">Access</legend>
               <label><input type="checkbox" name="reader" value="yes" /> <strong>Read-only reader</strong> (Readers group: sees everything shared with the team, cannot edit — leave the roles below unticked)</label>
               <label><input type="checkbox" name="roles" value="proposer" /> <strong>Can propose changes</strong> (reads like a reader, and proposes changes that the committee decides on)</label>
-              <label><input type="checkbox" name="roles" value="committee" /> <strong>Committee member</strong> (reads like a reader, proposes, and decides on proposals — see <Link href="/help">Help</Link>)</label>
+              <label><input type="checkbox" name="roles" value="committee" /> <strong>Committee member</strong> (reads like a reader, proposes, sees all proposals and gives an opinion; coordinators record the decisions — see <Link href="/help">Help</Link>)</label>
             </fieldset>
             <fieldset><legend className="small">Roles (for people who edit)</legend><div className="checks">{ROLES.filter((r) => r !== "proposer" && r !== "committee").map((r) => <label key={r}><input type="checkbox" name="roles" value={r} /> {r}</label>)}</div></fieldset>
             <button type="submit">Create invitation</button>
