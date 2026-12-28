@@ -890,3 +890,15 @@ Generated from the live schema (migrations 001–011). Every table in `app` exce
 |---|---|
 | `evidence_items.evidence_kind` | other / test_in_progress / demonstrated_result (used by the computed status) |
 | `app.pilot_questions` | Pilot ↔ active question, with rationale |
+
+
+## Migration 027 — change proposals and committee
+
+| Object | Meaning |
+|---|---|
+| `app.change_proposals` | Proposal `CP-nnnn` on one `field` of a question or an issue (`other` = free suggestion): `base_value` when written, `proposed_value`, `rationale`, `sources`, `interest` declared, `minor`, `status` (pending / accepted / merged / rejected / withdrawn), author. `question_id` / `issue_id` become null if the target is deleted; `target_code` and `target_title` keep its name |
+| `app.proposal_decisions` | Decision log, one row per decision: review month, `decision` (accepted / amended / merged / rejected / deferred), `reason`, `before_value`, `final_value`, `merged_into`, `fast_track` (minor, outside the meeting), `own_proposal` (decided by its author), who and when; `done_at` for accepted free suggestions |
+| `review_months.proposals_deadline`, `review_months.committee_date` | Calendar of the month (Paris dates) |
+| `app.submit_proposal()`, `withdraw_proposal()`, `decide_proposal()`, `mark_proposal_done()` | The only way to write the two tables; they check rights. Rule violations use SQLSTATE `EUM01`, whose message is shown to the user |
+| `app.proposal_fields(kind)`, `app.proposal_current(…)` | Fields that can be proposed; value now shown for a field |
+| `app.month_decisions(period)` | Accepted changes of a month for the report: no author, no refused proposal |

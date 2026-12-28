@@ -75,6 +75,8 @@ shared with the *Core research team* group (edit) and *Taxonomy coordinators* (m
 and the admin are deliberately **not** members and therefore see no seed content.
 
 Read-only readers: **Admin → Invite a user → tick "Read-only reader"** (Readers group; demo account `reader@`).
+Contributors who propose changes: tick **"Can propose changes"** (role `proposer`); committee members: **"Committee member"**
+(role `committee`). The monthly process is explained in the app under **Help**.
 Real users: as `admin@example.org`, open **Admin → Invite a user**; the one-time invitation link is
 shown on screen (no e-mail is sent). Add the user to groups to give content access.
 

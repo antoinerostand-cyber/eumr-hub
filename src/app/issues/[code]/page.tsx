@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
-import { canCreate, requireUser } from "@/lib/auth";
+import { canCreate, canPropose, requireUser } from "@/lib/auth";
 import { switchWorkspace, withUser } from "@/lib/db";
 import { getIssue, issueDetail, options, recordMeta } from "@/lib/queries";
+import { pendingOn } from "@/lib/changeProposals";
+import { ProposeLink } from "@/components/proposals";
 import { label, loadVocab } from "@/lib/vocab";
 import { safeUrl } from "@/lib/markdown";
 import { Empty, Flash, fmtDate, Text, VBadge, VList, type SP } from "@/components/ui";
@@ -25,7 +27,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
     ]);
     const m = await resolveMonth(db, typeof sp.month === "string" ? sp.month : undefined, user.roles);
     const mv = m.period ? await monthView(db, m.period) : null;
-    return { issue, detail, meta, v, mv, terms: await stageTerms(db), opt: { source: opt[0], solution: opt[1], issue: opt[2], community: opt[3], precedent: opt[4], pilot: opt[5] } };
+    return { issue, detail, meta, v, mv, pending: await pendingOn(db, issue.id), terms: await stageTerms(db), opt: { source: opt[0], solution: opt[1], issue: opt[2], community: opt[3], precedent: opt[4], pilot: opt[5] } };
   });
   if (!data) notFound(); // identical response for "missing" and "not authorised"
   const { issue: i, detail: d, meta, v, opt, mv, terms } = data;
@@ -44,6 +46,7 @@ export default async function IssuePage({ params, searchParams }: { params: Prom
         {" "}· Impact {i.impact ?? "n/a"} · Effort {i.effort ?? "n/a"}</p>
       <Flash sp={sp} />
       <div className="actions no-print">
+        {canPropose(user) && i.active && <ProposeLink kind="issue" code={i.code} pending={data.pending} />}
         {canEdit && <Link className="btn" href={`/edit/issue/${i.id}`}>Edit issue</Link>}
         {canCreate(user) && <Link className="btn secondary" href={`/new/evidence?issue=${i.code}`}>Contribute evidence</Link>}
         {canCreate(user) && <Link className="btn secondary" href={`/new/solution?issue=${i.code}`}>Propose solution</Link>}

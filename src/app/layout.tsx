@@ -1,7 +1,7 @@
 import "./globals.css";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getCurrentUser } from "@/lib/auth";
+import { canPropose, getCurrentUser, isCommittee } from "@/lib/auth";
 import { logout } from "@/server/actions";
 import { requestWorkspace } from "@/lib/db";
 import { WorkspaceSwitch } from "@/components/WorkspaceSwitch";
@@ -34,6 +34,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <WorkspaceSwitch current={ws} workspaces={WS_LIST} />
               <nav aria-label="Main">
                 {NAV.map(([href, l]) => <Link key={href} href={href}>{l}</Link>)}
+                {canPropose(user) && <Link href="/proposals">My proposals</Link>}
+                {isCommittee(user) && <Link href="/committee">Committee</Link>}
+                <Link href="/help">Help</Link>
                 {user.roles.includes("publisher") && <Link href="/publishing">Publishing</Link>}
                 {(user.roles.includes("admin") || user.roles.includes("importer")) && <Link href="/admin">Admin</Link>}
               </nav>

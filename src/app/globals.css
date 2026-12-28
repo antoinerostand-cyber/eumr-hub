@@ -241,3 +241,18 @@ table.planning tr td:first-child { border-left: 6px solid transparent; }
 .dash-more { margin: 10px 0; }
 .dash-more summary { cursor: pointer; font-weight: 600; }
 .dash-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+/* change proposals */
+.proposal-stack { margin-bottom: 12px; }
+.proposal-card { margin: 10px 0; }
+.proposal-stack .proposal-card { border-left: 4px solid var(--teal); padding: 4px 0 4px 12px; }
+.current-value { background: var(--bg-2); border-radius: 4px; padding: 6px 10px; }
+.decision-form { display: grid; gap: 10px; background: var(--bg-2); border-radius: 6px; padding: 10px 12px; margin-top: 6px; }
+.decision-form .actions { margin: 0; }
+.decision-form .help { font-weight: 400; font-size: 12px; color: var(--muted); }
+ins { background: #ddf3e2; color: #1d5c33; text-decoration: none; }
+del { background: #fde8e8; color: #8a1c1c; }
+.help-steps li { margin-bottom: 6px; }
+.proposal-stack > p:first-child { margin-top: 0; }
+/* the menu has a row of its own, under the title */
+header.top nav { order: 1; flex-basis: 100%; }
+header.top .user { margin-left: auto; }

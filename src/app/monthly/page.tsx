@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { withUser } from "@/lib/db";
-import { listMonths, observationsFor } from "@/lib/monthly";
+import { listMonths, observationsFor, seesDrafts } from "@/lib/monthly";
 import { openMonth } from "@/server/monthly";
 import { Flash, fmtDate, type SP } from "@/components/ui";
 
@@ -9,7 +9,7 @@ export default async function MonthlyIndex({ searchParams }: { searchParams: Pro
   const user = await requireUser();
   const sp = await searchParams;
   const isCoord = user.roles.includes("coordinator");
-  const canSeeDraft = user.roles.some((r) => ["reviewer", "researcher", "coordinator"].includes(r));
+  const canSeeDraft = seesDrafts(user.roles);
   const { months, total } = await withUser(user.id, async (db) => {
     const ms = (await listMonths(db)).filter((m) => m.status === "closed" || canSeeDraft);
     const total = Number((await db.query(`select count(*) from app.sub_issues where taxonomy_version = app.active_taxonomy() and workspace = app.current_ws() and active`)).rows[0].count);

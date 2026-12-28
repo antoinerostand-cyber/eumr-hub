@@ -32,7 +32,7 @@ test("dashboard: key figures, status map, deadline timeline and late list for th
   await login(page, "researcher@example.org");
   await expect(page.locator("select[name=month]")).toHaveValue("2026-11");
   await expect(page.locator(".kpis")).not.toContainText("51/55");
-  await expect(page.locator("a.btn", { hasText: "Monthly report" })).toHaveAttribute("href", "/charts?month=2026-11&c=1&c=6&c=8");
+  await expect(page.locator("a.btn", { hasText: "Monthly report" })).toHaveAttribute("href", "/charts?month=2026-11&c=1&c=6&c=8&c=9");
   await expect(page.locator(".kpis")).toContainText("should already have started");
   await expect(page.locator("h2").nth(0)).toContainText("1 · Status of each question");
   await expect(page.locator(".story").first()).toContainText("51 of 55 questions reviewed (4 not assessed). 0 resolved, 4 partially resolved, 12 under validation, 33 with candidate solutions and 2 open.");
@@ -216,7 +216,7 @@ test("accessibility and mobile sanity", async ({ browser }) => {
 test("v04 charts: November baseline, seven charts, export agrees with the screen", async ({ page }) => {
   await login(page, "coordinator@example.org");
   await page.goto("/charts");
-  await expect(page.locator(".chart-section h2")).toHaveCount(9); // 8 charts + notes
+  await expect(page.locator(".chart-section h2")).toHaveCount(10); // 9 charts + notes
   await expect(page.locator(".chart-section h2").first()).toContainText("Status of each question — 2026-11");
   // chart 1 cell for 07.01 (accreditation, renumbered D43): one status and its setting; keyboard-focusable link to the detail
   const cell = page.locator("section.map-section svg a[href='/questions/07.01?month=2026-11']");
@@ -448,4 +448,120 @@ test("year plan: what to launch each quarter of 2027, missing pilots, step Gantt
   const csv = await res.text();
   expect(csv).toContain("Year plan 2027 from the review month 2026-11");
   expect(csv).toMatch(/Q1,07\.02,07,/);
+});
+
+test("change proposals: a contributor proposes, the committee decides, the monthly report lists the change", async ({ page }) => {
+  // the administrator gives a reader the right to propose
+  await login(page, "admin@example.org");
+  await page.goto("/admin");
+  const row = page.locator("tr", { hasText: "reader@example.org" });
+  await row.locator("select[name=role]").selectOption("proposer");
+  await row.locator("button:has-text('Apply')").click();
+  await expect(page.locator("tr", { hasText: "reader@example.org" })).toContainText("proposer");
+  await logout(page);
+
+  // the coordinator opens the month and sets the meeting; the deadline follows
+  await login(page, "coordinator@example.org");
+  await page.goto("/monthly");
+  await page.fill("input[name=period]", "2027-01");
+  await page.click("button:has-text('Open month')");
+  await expect(page).toHaveURL(/\/monthly\/2027-01$/);
+  await page.goto("/committee");
+  await expect(page.locator("h1")).toContainText("2027-01");
+  await page.fill("input[name=meeting]", "2099-01-20");
+  await page.click("button:has-text('Save dates')");
+  await expect(page.locator("input[name=deadline]")).toHaveValue("2099-01-13");
+  await logout(page);
+
+  // two proposals on the same item, one on the status
+  await login(page, "reader@example.org");
+  await expect(page.locator("nav[aria-label=Main]")).not.toContainText("Committee");
+  await page.goto("/questions/02.01");
+  await page.click("text=Propose a change");
+  await page.click("a[aria-label='Propose: Success criterion']");
+  const original = await page.locator("#p-value").inputValue();
+  await page.fill("#p-why", "SYNTHETIC reason one");
+  await page.click("button:has-text('Send the proposal')"); // unchanged text: refused, nothing typed is lost
+  await expect(page.locator(".flash.err")).toContainText("same as the current one");
+  await expect(page.locator("#p-why")).toHaveValue("SYNTHETIC reason one");
+  await page.fill("#p-value", `${original} SYNTHETIC addition one.`);
+  await page.fill("#p-src", "https://example.org/source");
+  await page.fill("#p-int", "SYNTHETIC: works for a supplier");
+  await page.click("button:has-text('Send the proposal')");
+  await expect(page.locator(".flash.ok")).toContainText(/Proposal CP-\d{4} sent/);
+  await page.goto("/propose/question/02.01?field=success_criterion");
+  await page.fill("#p-value", `${original} SYNTHETIC addition two.`);
+  await page.fill("#p-why", "SYNTHETIC reason two");
+  await page.click("button:has-text('Send the proposal')");
+  await page.goto("/propose/question/02.01?field=readiness");
+  await page.selectOption("#p-value", "resolved");
+  await page.fill("#p-why", "SYNTHETIC status reason");
+  await page.click("button:has-text('Send the proposal')");
+  await expect(page.locator(".proposal-card")).toHaveCount(3);
+  await page.goto("/committee");
+  await expect(page.locator(".flash.err")).toContainText("for committee members");
+  await page.goto("/help");
+  await expect(page.locator("h1")).toContainText("proposing and validating changes");
+  await page.click("text=Français");
+  await expect(page.locator("h1")).toContainText("proposer et valider");
+  await logout(page);
+
+  // the committee: a stack of two, accepted with a change of wording and settled together
+  await login(page, "coordinator@example.org");
+  await page.goto("/monthly/2027-01");
+  await expect(page.locator(".notice")).toContainText("3 change proposal(s) await a decision");
+  await page.goto("/committee");
+  await expect(page.locator("h2").first()).toHaveText("To decide (3)");
+  const stack = page.locator(".proposal-stack", { hasText: "Success criterion" });
+  await expect(stack.locator(".proposal-card")).toHaveCount(2);
+  await expect(stack.locator("ins").first()).toContainText("SYNTHETIC addition one.");
+  const first = stack.locator(".proposal-card").first();
+  await first.locator("summary").click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.screenshot({ path: "docs/screenshots/committee.png", fullPage: true });
+  await first.locator("textarea[name=final]").fill(`${original} SYNTHETIC wording retained.`);
+  await first.locator("textarea[name=reason]").fill("SYNTHETIC: both additions merged");
+  await first.locator("input[name=merge]").check();
+  await first.locator("button:has-text('Accept and apply')").click();
+  await expect(page.locator(".flash.ok")).toContainText("Accepted.");
+  await expect(page.locator("h2").first()).toHaveText("To decide (1)");
+  await page.locator("summary:has-text('Decide on')").click();
+  await page.locator("textarea[name=reason]").fill("SYNTHETIC: no acceptance on record");
+  await page.locator("button:has-text('Postpone')").click();
+  await expect(page.locator("main")).toContainText("Postponed (1)");
+  await page.goto("/questions/02.01");
+  await expect(page.locator("main")).toContainText("SYNTHETIC wording retained.");
+  await page.goto("/charts?month=2027-01&c=1&c=6&c=8&c=9");
+  const changes = page.locator(".chart-section", { hasText: "9. Changes validated this month" });
+  await expect(changes).toContainText("SYNTHETIC: both additions merged");
+  await expect(changes).toContainText("2 proposals");
+  await expect(changes).not.toContainText("Demo Reader");
+  await logout(page);
+
+  // the author reads the decisions
+  await login(page, "reader@example.org");
+  await page.goto("/proposals");
+  await expect(page.locator(".proposal-card", { hasText: "addition one" })).toContainText("accepted with changes");
+  await expect(page.locator(".proposal-card", { hasText: "addition two" })).toContainText("settled with another proposal");
+  await expect(page.locator(".proposal-card", { hasText: "status reason" })).toContainText("postponed to the next month");
+
+  // an undecided proposal blocks the closing of the month until it is knowingly moved to the next one
+  await page.goto("/propose/question/02.02?field=other");
+  await page.fill("#p-value", "SYNTHETIC suggestion");
+  await page.fill("#p-why", "SYNTHETIC");
+  await page.click("button:has-text('Send the proposal')");
+  await expect(page.locator(".flash.ok")).toContainText("sent");
+  await logout(page);
+  await login(page, "coordinator@example.org");
+  await page.goto("/monthly/2027-01");
+  await page.check("input[name=confirm_partial]");
+  await page.click("button:has-text('Close month')");
+  await expect(page.locator(".flash.err")).toContainText("1 proposal(s) of this month have not been decided");
+  await page.check("input[name=confirm_partial]");
+  await page.check("input[name=confirm_pending]");
+  await page.click("button:has-text('Close month')");
+  await expect(page.locator(".flash.ok")).toContainText("Month closed");
+  await page.goto("/committee?month=2027-01");
+  await expect(page.locator("main")).toContainText("its decisions are final");
+  await expect(page.locator("main")).not.toContainText("To decide (");
 });

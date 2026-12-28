@@ -172,10 +172,13 @@ export function monthStory(v: MonthView, label: (code: string) => string) {
   };
 }
 
+/** Draft months: the people who review, and the committee that settles proposals before the month is closed. */
+export const seesDrafts = (roles: string[]) => roles.some((r) => ["reviewer", "researcher", "coordinator", "committee"].includes(r));
+
 /** Month shown to a viewer: an explicitly requested month (drafts only for reviewers), else the latest closed month. */
 export async function resolveMonth(db: Db, requested: string | undefined, roles: string[]): Promise<{ period: string | null; months: Awaited<ReturnType<typeof listMonths>>; canSeeDraft: boolean }> {
   const months = await listMonths(db);
-  const canSeeDraft = roles.some((r) => ["reviewer", "researcher", "coordinator"].includes(r));
+  const canSeeDraft = seesDrafts(roles);
   const visible = months.filter((m) => m.status === "closed" || canSeeDraft);
   if (isPeriod(requested) && visible.some((m) => m.period === requested)) return { period: requested, months: visible, canSeeDraft };
   return { period: (await defaultMonth(db)) ?? visible[0]?.period ?? null, months: visible, canSeeDraft };

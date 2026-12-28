@@ -83,7 +83,7 @@ export async function setWorkspace(form: FormData) {
   // stay on the same kind of page (a list or the charts), never on a record of the other workspace
   const ret = safePath(form.get("_return"));
   const top = "/" + (ret.split("?")[0].split("/")[1] ?? "");
-  const listable = ["/", "/issues", "/communities", "/solutions", "/pilots", "/regulations", "/evidence", "/organisations", "/monthly", "/charts", "/actions", "/review", "/changes", "/reports", "/search"];
+  const listable = ["/", "/issues", "/communities", "/solutions", "/pilots", "/regulations", "/evidence", "/organisations", "/monthly", "/charts", "/actions", "/review", "/changes", "/reports", "/search", "/proposals", "/committee", "/help"];
   revalidatePath("/", "layout");
   redirect(listable.includes(top) ? top : "/");
 }
@@ -334,16 +334,16 @@ export async function inviteUser(form: FormData) {
   const email = str(form, "email").toLowerCase();
   const name = str(form, "display_name");
   const affiliation = str(form, "affiliation") || null;
-  const roles = form.getAll("roles").map(String);
-  const allowed = ["coordinator", "researcher", "reviewer", "publisher", "contributor", "importer", "admin"];
+  const roles = [...new Set(form.getAll("roles").map(String))];
+  const allowed = ["coordinator", "researcher", "reviewer", "publisher", "contributor", "importer", "admin", "proposer", "committee"];
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || !name || roles.some((r) => !allowed.includes(r))) redirect("/admin?error=Invalid+invitation");
   const token = newToken();
   try {
     await withUser(user.id, async (db) => {
       const u = await db.query<{ id: string }>("insert into app.users(email, display_name, affiliation, status) values ($1,$2,$3,'invited') returning id", [email, name, affiliation]);
       for (const r of roles) await db.query("insert into app.role_grants(user_id, role, granted_by) values ($1,$2,app.current_user_id())", [u.rows[0].id, r]);
-      // read-only reader: member of the Readers group (no role needed)
-      if (str(form, "reader") === "yes") await db.query("insert into app.group_members(group_id, user_id, added_by) select id, $1, app.current_user_id() from app.groups where slug = 'readers' on conflict do nothing", [u.rows[0].id]);
+      // readers, proposers and committee members read through the Readers group (a role never gives access to content)
+      if (str(form, "reader") === "yes" || roles.includes("proposer") || roles.includes("committee")) await db.query("insert into app.group_members(group_id, user_id, added_by) select id, $1, app.current_user_id() from app.groups where slug = 'readers' on conflict do nothing", [u.rows[0].id]);
       await db.query("select app.create_invitation($1,$2,$3)", [u.rows[0].id, sha256(token), 72]);
     });
   } catch (e) {

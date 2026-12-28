@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { canPropose, requireUser } from "@/lib/auth";
 import { switchWorkspace, withUser } from "@/lib/db";
 import { compare, monthView, prevPeriod, questionHistory, resolveMonth, stageTerms } from "@/lib/monthly";
 import { recordMeta } from "@/lib/queries";
 import { instrumentsForQuestion, lbl as actLbl, STATUS as ACT_STATUS } from "@/lib/acts";
 import { computedOf, computedStatuses } from "@/lib/computedStatus";
+import { pendingOn } from "@/lib/changeProposals";
+import { ProposeLink } from "@/components/proposals";
 import { loadVocab } from "@/lib/vocab";
 import { RecordPanel } from "@/components/forms";
 import { Empty, Flash, SourceList, Text, type SP } from "@/components/ui";
@@ -37,7 +39,7 @@ export default async function QuestionPage({ params, searchParams }: { params: P
     const evidence = (await db.query(`select l.sub_issue_id, l.stance, e.code, e.claim from app.evidence_links l join app.evidence_items e on e.id = l.evidence_id where l.sub_issue_id = any($1::uuid[]) order by e.code`, [allIds])).rows;
     const sources = (await db.query(`select distinct on (s.code, l.sub_issue_id) l.sub_issue_id, s.code, s.title from app.sub_issue_sources l join app.sources s on s.id = l.source_id where l.sub_issue_id = any($1::uuid[]) order by s.code`, [allIds])).rows;
     const solutions = (await db.query(`select l.sub_issue_id, l.coverage, so.code, so.title from app.solution_issue_links l join app.solutions so on so.id = l.solution_id where l.sub_issue_id = any($1::uuid[])`, [allIds])).rows;
-    return { q, m, mv, row, components, evidence, sources, solutions, viaCode, history: await questionHistory(db, q.id), acts: await instrumentsForQuestion(db, q.id), computed: computedOf(await computedStatuses(db, [q.id]), q.id), t: await stageTerms(db), meta: await recordMeta(db, q.id), v: await loadVocab(db) };
+    return { q, m, mv, row, components, evidence, sources, solutions, viaCode, history: await questionHistory(db, q.id), acts: await instrumentsForQuestion(db, q.id), computed: computedOf(await computedStatuses(db, [q.id]), q.id), t: await stageTerms(db), meta: await recordMeta(db, q.id), pending: await pendingOn(db, q.id), v: await loadVocab(db) };
   });
   if (!data) notFound();
   if ("legacyOnly" in data) redirect(`/sub-issues/${code}`);
@@ -53,7 +55,10 @@ export default async function QuestionPage({ params, searchParams }: { params: P
       <Flash sp={sp} />
       {!q.active && <p className="retired-banner"><strong>No longer an active question here.</strong> {q.retired_note} The monthly history below is kept for reference; this question is not counted in charts.</p>}
       {q.scope_text && <p className="small">Scope: {q.scope_text}</p>}
-      {Number(data.meta?.my_level) >= 2 && <p><Link className="btn secondary" href={`/edit/question/${q.id}`}>Edit question</Link></p>}
+      <div className="actions no-print">
+        {canPropose(user) && q.active && <ProposeLink kind="question" code={q.code} pending={data.pending} />}
+        {Number(data.meta?.my_level) >= 2 && <Link className="btn secondary" href={`/edit/question/${q.id}`}>Edit question</Link>}
+      </div>
       {mv && <MonthPicker months={data.m.months} current={mv.period} action={`/questions/${q.code}`} />}
       <div className="row">
         <div className="grow">
